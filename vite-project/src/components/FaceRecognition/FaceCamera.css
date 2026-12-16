@@ -1,0 +1,177 @@
+.face-login-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 28px 16px;
+  background:
+    radial-gradient(ellipse at 15% 15%, rgba(32, 132, 124, 0.2), transparent 38%),
+    #0c1720;
+  color: #e8f0f3;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+.face-login-card {
+  width: min(100%, 440px);
+  box-sizing: border-box;
+  padding: 32px;
+  border: 1px solid rgba(198, 222, 230, 0.16);
+  border-radius: 18px;
+  background: #14232d;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.34);
+  text-align: left;
+}
+
+.face-login-eyebrow {
+  color: #56d6b1;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+}
+
+.face-login-card h1 {
+  margin: 8px 0;
+  color: #f3f8fa;
+  font-size: 32px;
+  letter-spacing: -0.5px;
+}
+
+.face-login-description,
+.face-demo-notice {
+  color: #a9bac2;
+  font-size: 14px;
+}
+
+.face-camera-frame {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  margin-top: 24px;
+  aspect-ratio: 4 / 3;
+  border: 1px solid #38505d;
+  border-radius: 12px;
+  background: #081117;
+}
+
+.face-camera-frame video,
+.face-camera-frame canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.face-camera-hint {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(5, 15, 20, 0.72);
+  color: #e8f0f3;
+  font-size: 13px;
+  text-align: center;
+}
+
+.face-detection-status {
+  min-height: 22px;
+  margin: 14px 0;
+  color: #b6c8cf;
+  font-size: 14px;
+}
+
+.face-verify-button,
+.gis-session-bar button {
+  border: 0;
+  border-radius: 8px;
+  background: #25b990;
+  color: #071911;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.face-continue-button {
+  width: 100%;
+  margin-top: 9px;
+  padding: 11px 16px;
+  border: 1px solid rgba(198, 222, 230, 0.3);
+  border-radius: 8px;
+  background: transparent;
+  color: #e8f0f3;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.face-continue-button:hover {
+  background: rgba(198, 222, 230, 0.08);
+}
+
+.face-verify-button {
+  width: 100%;
+  padding: 12px 16px;
+}
+
+.face-verify-button:disabled {
+  background: #40545b;
+  color: #a9bac2;
+  cursor: not-allowed;
+}
+
+.face-demo-notice {
+  margin-top: 16px;
+  line-height: 1.5;
+}
+
+.gis-session-bar {
+  position: fixed;
+  z-index: 10;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  width: min(620px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(14, 29, 38, 0.94);
+  color: #f3f8fa;
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  transform: translateX(-50%);
+}
+
+.gis-session-bar div {
+  display: grid;
+  gap: 2px;
+}
+
+.gis-session-bar span {
+  color: #bed0d6;
+  font-size: 12px;
+}
+
+.gis-session-bar button {
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .face-login-card {
+    padding: 24px 18px;
+  }
+
+  .gis-session-bar {
+    gap: 10px;
+  }
+
+  .gis-session-bar strong {
+    font-size: 14px;
+  }
+}
