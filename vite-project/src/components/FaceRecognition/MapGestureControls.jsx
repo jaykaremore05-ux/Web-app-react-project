@@ -25,6 +25,37 @@ function isOpenPalm(landmarks) {
   );
 }
 
+function getLayerPanelGesture(landmarks) {
+  const wrist = landmarks[0];
+  const palmSize = distance(wrist, landmarks[9]);
+  if (
+    palmSize === 0 ||
+    distance(landmarks[4], landmarks[8]) / palmSize < 0.58
+  ) {
+    return null;
+  }
+
+  const extended = [
+    [8, 6],
+    [12, 10],
+    [16, 14],
+    [20, 18],
+  ].map(
+    ([tipIndex, jointIndex]) =>
+      distance(wrist, landmarks[tipIndex]) >
+      distance(wrist, landmarks[jointIndex]) * 1.12
+  );
+
+  if (extended[0] && extended[1] && !extended[2] && !extended[3]) {
+    return "two-finger";
+  }
+  if (extended[0] && !extended[1] && !extended[2] && !extended[3]) {
+    return "one-finger";
+  }
+
+  return null;
+}
+
 function getPalmCenter(landmarks) {
   const palmPoints = [landmarks[0], landmarks[5], landmarks[9], landmarks[17]];
   return palmPoints.reduce(
@@ -99,6 +130,11 @@ export default function MapGestureControls() {
   const previousPinchGapRef = useRef(null);
   const pinchActiveRef = useRef(false);
   const gazeBaselineRef = useRef(null);
+  const layerPanelGestureRef = useRef({
+    gesture: null,
+    startedAt: 0,
+    triggered: false,
+  });
   const controlsEnabledRef = useRef(true);
   const [controlsEnabled, setControlsEnabled] = useState(true);
   const [status, setStatus] = useState("Starting camera controls...");
@@ -234,6 +270,11 @@ export default function MapGestureControls() {
               previousPinchGapRef.current = null;
               pinchActiveRef.current = false;
               gazeBaselineRef.current = null;
+              layerPanelGestureRef.current = {
+                gesture: null,
+                startedAt: 0,
+                triggered: false,
+              };
               previousTimestamp = 0;
               return;
             }
@@ -260,8 +301,63 @@ export default function MapGestureControls() {
             const resolution = view.getResolution();
             const hand = hands[0];
             let handGestureActive = false;
+            const layerPanelGesture = hand
+              ? getLayerPanelGesture(hand)
+              : null;
 
-            if (hand && mapSize && resolution) {
+            if (layerPanelGesture) {
+              const gestureState = layerPanelGestureRef.current;
+              if (gestureState.gesture !== layerPanelGesture) {
+                gestureState.gesture = layerPanelGesture;
+                gestureState.startedAt = timestamp;
+                gestureState.triggered = false;
+              }
+
+              previousPalmRef.current = null;
+              previousPinchGapRef.current = null;
+              pinchActiveRef.current = false;
+              handGestureActive = true;
+
+              if (timestamp - gestureState.startedAt >= 600) {
+                if (!gestureState.triggered) {
+                  gestureState.triggered = true;
+                  if (layerPanelGesture === "two-finger") {
+                    useMapStore.getState().setOperationalLayersOpen(true);
+                    updateStatus(
+                      "Operational Layers opened. Hold one finger to enable Feature Layer."
+                    );
+                  } else {
+                    const layerState = useMapStore.getState();
+                    if (!layerState.operationalLayersOpen) {
+                      updateStatus(
+                        "Hold two fingers first to open Operational Layers."
+                      );
+                    } else if (!layerState.featureLayerAvailable) {
+                      updateStatus(
+                        "Feature Layer is not ready. Check its service status in Operational Layers."
+                      );
+                    } else {
+                      layerState.setShowFeatureLayer(true);
+                      updateStatus("Feature Layer selected and enabled.");
+                    }
+                  }
+                }
+              } else {
+                updateStatus(
+                  layerPanelGesture === "two-finger"
+                    ? "Hold two fingers to open Operational Layers."
+                    : "Hold one finger to select Feature Layer."
+                );
+              }
+            } else {
+              layerPanelGestureRef.current = {
+                gesture: null,
+                startedAt: 0,
+                triggered: false,
+              };
+            }
+
+            if (!layerPanelGesture && hand && mapSize && resolution) {
               if (isOpenPalm(hand)) {
                 const palmCenter = getPalmCenter(hand);
                 if (previousPalmRef.current) {
@@ -316,7 +412,7 @@ export default function MapGestureControls() {
                   pinchActiveRef.current = false;
                 }
               }
-            } else {
+            } else if (!hand || !layerPanelGesture) {
               previousPalmRef.current = null;
               previousPinchGapRef.current = null;
               pinchActiveRef.current = false;
@@ -481,7 +577,11 @@ export default function MapGestureControls() {
           {status}
         </p>
         <small>
-          Open palm: pan | Pinch/spread: zoom | Gaze: pan and zoom
+          Hold 2 fingers for 0.6s to open Operational Layers; then hold 1 finger
+          for 0.6s to enable Feature Layer.
+        </small>
+        <small>
+          Open palm pans; pinch/spread zooms; gaze pans and zooms.
         </small>
         <button type="button" onClick={toggleControls}>
           {controlsEnabled ? "Pause controls" : "Resume controls"}

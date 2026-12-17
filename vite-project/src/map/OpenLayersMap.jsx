@@ -43,8 +43,14 @@ const OpenLayersMap = () => {
 
   const map = useMapStore((state) => state.map);
   const setMap = useMapStore((state) => state.setMap);
+  const showFeatureLayer = useMapStore((state) => state.showFeatureLayer);
+  const setShowFeatureLayer = useMapStore(
+    (state) => state.setShowFeatureLayer,
+  );
+  const setFeatureLayerAvailable = useMapStore(
+    (state) => state.setFeatureLayerAvailable,
+  );
   const [featureLayer, setFeatureLayer] = useState(null);
-  const [showFeatureLayer, setShowFeatureLayer] = useState(false);
   const [featureLayerLoading, setFeatureLayerLoading] = useState(false);
   const [featureLayerError, setFeatureLayerError] = useState(null);
 
@@ -125,6 +131,7 @@ const OpenLayersMap = () => {
   useEffect(() => {
     if (!map) return undefined;
 
+    setFeatureLayerAvailable(false);
     const serviceUrl = import.meta.env.VITE_FEATURE_SERVICE_URL?.trim();
     if (!serviceUrl) {
       setFeatureLayerError(
@@ -177,6 +184,7 @@ const OpenLayersMap = () => {
         map.addLayer(layer);
         addedFeatureLayer = layer;
         setFeatureLayer(layer);
+        setFeatureLayerAvailable(true);
       } catch (error) {
         if (!cancelled) {
           setFeatureLayerError(
@@ -195,9 +203,10 @@ const OpenLayersMap = () => {
     return () => {
       cancelled = true;
       unByKey(sourceListenerKeys);
+      setFeatureLayerAvailable(false);
       if (addedFeatureLayer) map.removeLayer(addedFeatureLayer);
     };
-  }, [map]);
+  }, [map, setFeatureLayerAvailable]);
 
   useEffect(() => {
     featureLayer?.setVisible(showFeatureLayer);
@@ -254,11 +263,8 @@ const OpenLayersMap = () => {
       />
       <SearchBox onSearch={handleSearch} />
       <OperationalLayers
-        showFeatureLayer={showFeatureLayer}
-        setShowFeatureLayer={setShowFeatureLayer}
         serviceLoading={featureLayerLoading}
         serviceError={featureLayerError}
-        featureLayerAvailable={Boolean(featureLayer)}
       />
       <Legend />
     </div>

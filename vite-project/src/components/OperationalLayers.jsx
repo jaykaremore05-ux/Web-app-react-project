@@ -1,13 +1,20 @@
-import { useState } from "react";
+import { useMapStore } from "../store/mapStore.js";
 
 const OperationalLayers = ({
-  showFeatureLayer,
-  setShowFeatureLayer,
   serviceLoading,
   serviceError,
-  featureLayerAvailable,
 }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
+  const isExpanded = useMapStore((state) => state.operationalLayersOpen);
+  const setOperationalLayersOpen = useMapStore(
+    (state) => state.setOperationalLayersOpen,
+  );
+  const showFeatureLayer = useMapStore((state) => state.showFeatureLayer);
+  const setShowFeatureLayer = useMapStore(
+    (state) => state.setShowFeatureLayer,
+  );
+  const featureLayerAvailable = useMapStore(
+    (state) => state.featureLayerAvailable,
+  );
 
   return (
     <section
@@ -30,7 +37,7 @@ const OperationalLayers = ({
         type="button"
         aria-expanded={isExpanded}
         aria-controls="operational-layer-options"
-        onClick={() => setIsExpanded((expanded) => !expanded)}
+        onClick={() => setOperationalLayersOpen(!isExpanded)}
         style={{
           display: "flex",
           alignItems: "center",

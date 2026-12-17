@@ -5,9 +5,17 @@ export const useMapStore = create((set) => ({
   operationalLayers: [],
   serviceLoading: false,
   serviceError: null,
+  operationalLayersOpen: false,
+  showFeatureLayer: false,
+  featureLayerAvailable: false,
 
   setMap: (map) => set({ map }),
   setOperationalLayers: (operationalLayers) => set({ operationalLayers }),
   setServiceLoading: (serviceLoading) => set({ serviceLoading }),
   setServiceError: (serviceError) => set({ serviceError }),
+  setOperationalLayersOpen: (operationalLayersOpen) =>
+    set({ operationalLayersOpen }),
+  setShowFeatureLayer: (showFeatureLayer) => set({ showFeatureLayer }),
+  setFeatureLayerAvailable: (featureLayerAvailable) =>
+    set({ featureLayerAvailable }),
 }));
