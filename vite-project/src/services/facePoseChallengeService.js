@@ -37,12 +37,7 @@ export function advanceFacePoseChallenge(challenge, direction, timestamp) {
       ? direction === "center"
       : challenge.step === "first-side"
         ? direction === "left" || direction === "right"
-<<<<<<< HEAD
         : direction === (challenge.firstSide === "left" ? "right" : "left");
-=======
-        : direction ===
-          (challenge.firstSide === "left" ? "right" : "left");
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
 
   if (!directionMatchesStep) {
     if (challenge.pendingDirection === null) return challenge;
@@ -73,12 +68,7 @@ export function advanceFacePoseChallenge(challenge, direction, timestamp) {
   return {
     ...challenge,
     step: nextStep,
-<<<<<<< HEAD
     firstSide: challenge.step === "first-side" ? direction : challenge.firstSide,
-=======
-    firstSide:
-      challenge.step === "first-side" ? direction : challenge.firstSide,
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
     pendingDirection: null,
     pendingSince: null,
   };

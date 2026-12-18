@@ -7,14 +7,7 @@ import OperationalLayers from "../components/OperationalLayers.jsx";
 import { osmLayer, satelliteLayer } from "./layers/baseLayers.js";
 import markerLayer from "./layers/markerLayer.js";
 import geologyLayer from "./layers/geoJsonLayer.js";
-<<<<<<< HEAD
 import { createFeatureLayer, featureLayerStyle } from "./layers/featureLayer.js";
-=======
-import {
-  createFeatureLayer,
-  featureLayerStyle,
-} from "./layers/featureLayer.js";
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
 
 import { useMapStore } from "../store/mapStore.js";
 import { getLayers } from "../services/featureService.js";
@@ -103,16 +96,7 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
     const mapInstance = new Map({
       target: mapRef.current,
 
-<<<<<<< HEAD
       layers: [osmLayer, satelliteLayer, geologyLayer, markerLayer],
-=======
-      layers: [
-        osmLayer,
-        satelliteLayer,
-        geologyLayer,
-        markerLayer,
-      ],
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
 
       view: new View({
         center: [-13184156.9368, 4089752.4406],
@@ -163,43 +147,6 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
       setMap(null);
     };
   }, [setMap, showFeatureDetails]);
-<<<<<<< HEAD
-=======
-
-  useEffect(() => {
-    if (!map) return undefined;
-
-    const source = geologyLayer.getSource();
-    const loadEndKey = source.on("featuresloadend", () => {
-      if (source.getFeatures().length === 0) {
-        setGeologyLayerError("The Geology layer service returned no features.");
-        return;
-      }
-
-      setGeologyLayerError(null);
-      if (useMapStore.getState().showGeologyLayer) {
-        fitFeatureLayer(map, geologyLayer);
-      }
-    });
-    const loadErrorKey = source.on("featuresloaderror", () => {
-      setGeologyLayerError(
-        "Could not load the Geology layer. Check the sample service and network connection.",
-      );
-    });
-
-    return () => unByKey([loadEndKey, loadErrorKey]);
-  }, [map]);
-
-  useEffect(() => {
-    geologyLayer.setVisible(showGeologyLayer);
-    if (showGeologyLayer) {
-      setGeologyLayerError(null);
-      if (map && geologyLayer.getSource().getFeatures().length) {
-        fitFeatureLayer(map, geologyLayer);
-      }
-    }
-  }, [map, showGeologyLayer]);
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
 
   useEffect(() => {
     if (!map) return undefined;
@@ -311,7 +258,6 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
       const command = parseMapVoiceCommand(transcript);
       const mapStore = useMapStore.getState();
 
-<<<<<<< HEAD
       if (command.type === "zoom-in" || command.type === "zoom-out") {
         const view = map.getView();
         const currentZoom = view.getZoom() ?? 0;
@@ -323,8 +269,6 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
         return command.type === "zoom-in" ? "Zooming in." : "Zooming out.";
       }
 
-=======
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
       if (command.type === "open-layers") {
         mapStore.setOperationalLayersOpen(true);
         return "Operational Layers opened.";
@@ -334,18 +278,13 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
         mapStore.setOperationalLayersOpen(true);
         if (!mapStore.featureLayerAvailable) {
           throw new Error(
-<<<<<<< HEAD
             "Feature Layer is not ready. Check its service status in Operational Layers.",
-=======
-            "Feature Layer is not ready. Check its service status in Operational Layers."
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
           );
         }
         mapStore.setShowFeatureLayer(true);
         return "Feature Layer enabled.";
       }
 
-<<<<<<< HEAD
       if (command.type === "disable-feature-layer") {
         if (!mapStore.featureLayerAvailable) {
           throw new Error(
@@ -373,78 +312,6 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
         osmLayer.setVisible(false);
         satelliteLayer.setVisible(true);
         return "Satellite basemap enabled.";
-=======
-      if (command.type === "zoom-in" || command.type === "zoom-out") {
-        const view = map.getView();
-        const currentZoom = view.getZoom();
-        if (!Number.isFinite(currentZoom)) {
-          throw new Error("The current map zoom is unavailable.");
-        }
-
-        const zoomStep = command.type === "zoom-in" ? 1 : -1;
-        const minZoom = view.getMinZoom() ?? 0;
-        const maxZoom = view.getMaxZoom() ?? 24;
-        const targetZoom = Math.max(
-          minZoom,
-          Math.min(maxZoom, currentZoom + zoomStep),
-        );
-        view.animate({ zoom: targetZoom, duration: 500 });
-        return command.type === "zoom-in" ? "Zooming in." : "Zooming out.";
-      }
-
-      if (command.type === "zoom-to-nagpur") {
-        const markerFeature = markerLayer.getSource().getFeatures()[0];
-        const coordinate = markerFeature?.getGeometry()?.getCoordinates();
-        if (!coordinate) {
-          throw new Error("The Nagpur map marker is not available.");
-        }
-
-        map.getView().animate({ center: coordinate, zoom: 14, duration: 800 });
-        return "Zooming to Nagpur.";
-      }
-
-      if (command.type === "set-basemap") {
-        const useSatellite = command.basemap === "satellite";
-        osmLayer.setVisible(!useSatellite);
-        satelliteLayer.setVisible(useSatellite);
-        return `Basemap changed to ${useSatellite ? "satellite imagery" : "street map"}.`;
-      }
-
-      if (command.type === "set-layer-visibility") {
-        const layerName = command.layer.toLowerCase();
-        if (layerName === "feature") {
-          if (command.visible && !mapStore.featureLayerAvailable) {
-            throw new Error(
-              "Feature Layer is not ready. Check its service status in Operational Layers.",
-            );
-          }
-          mapStore.setOperationalLayersOpen(true);
-          mapStore.setShowFeatureLayer(command.visible);
-          return `Feature Layer ${command.visible ? "enabled" : "hidden"}.`;
-        }
-
-        if (layerName === "geology") {
-          mapStore.setOperationalLayersOpen(true);
-          mapStore.setShowGeologyLayer(command.visible);
-          return `Geology Layer ${command.visible ? "enabled" : "hidden"}.`;
-        }
-
-        const layer = map
-          .getLayers()
-          .getArray()
-          .find((candidate) => {
-            const title = candidate.get("title") ?? candidate.get("name");
-            return (
-              typeof title === "string" &&
-              title.toLowerCase().replace(/\s+layer$/, "") === layerName
-            );
-          });
-        if (!layer) {
-          throw new Error(`I couldn't find the ${command.layer} layer.`);
-        }
-        layer.setVisible(command.visible);
-        return `${command.layer} layer ${command.visible ? "enabled" : "hidden"}.`;
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
       }
 
       if (command.type === "search-location") {
@@ -453,43 +320,11 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
         return `Showing ${location.display_name ?? command.query} on the map.`;
       }
 
-<<<<<<< HEAD
       if (command.type === "show-details") {
         const selected = selectedFeatureRef.current;
         const selectedIsVisible = selected && (selected.layer?.getVisible?.() ?? true);
         const markerFeature = markerLayer.getSource().getFeatures()[0];
         const useSelected = command.target !== "red-dot" && selectedIsVisible;
-=======
-      if (command.type === "find-pipelines-within") {
-        const hasPipelineLayer = map
-          .getLayers()
-          .getArray()
-          .some((layer) =>
-            String(layer.get("title") ?? layer.get("name") ?? "")
-              .toLowerCase()
-              .includes("pipeline"),
-          );
-        const missing = [];
-        if (!hasPipelineLayer) missing.push("a configured Pipeline layer");
-        if (!command.location) missing.push("a reference location");
-        if (missing.length) {
-          throw new Error(
-            `Pipeline search needs ${missing.join(" and ")}. No pipeline data source is currently configured.`,
-          );
-        }
-        throw new Error(
-          "Pipeline proximity filtering is not configured for the available data source.",
-        );
-      }
-
-      if (command.type === "show-details") {
-        const selected = selectedFeatureRef.current;
-        const selectedIsVisible =
-          selected && (selected.layer?.getVisible?.() ?? true);
-        const markerFeature = markerLayer.getSource().getFeatures()[0];
-        const useSelected =
-          command.target !== "red-dot" && selectedIsVisible;
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
         const selection = useSelected
           ? selected
           : {
@@ -515,17 +350,10 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
       }
 
       throw new Error(
-<<<<<<< HEAD
         `I heard "${transcript}", but did not recognize that command. Try "open operational layers", "search Nagpur", or "show details".`,
       );
     },
     [handleSearch, map, showFeatureDetails],
-=======
-        'Command not recognized. Try "open operational layers", "search Nagpur", or "show details".'
-      );
-    },
-    [handleSearch, map, showFeatureDetails]
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
   );
 
   useEffect(() => {

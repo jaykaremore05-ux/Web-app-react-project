@@ -12,13 +12,7 @@ const marker = new Feature({
   name: "Nagpur",
   category: "Survey reference point",
   description: "Demo location marker",
-<<<<<<< HEAD
   geometry: new Point(fromLonLat([79.0882, 21.1458])),
-=======
-  geometry: new Point(
-    fromLonLat([79.0882, 21.1458])
-  ),
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
 });
 
 marker.setStyle(

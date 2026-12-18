@@ -25,15 +25,7 @@ test("requires a stable center, both sides, and a return to center", () => {
   let challenge = createFacePoseChallenge();
   const hold = (direction, start) => {
     challenge = advanceFacePoseChallenge(challenge, direction, start);
-<<<<<<< HEAD
     challenge = advanceFacePoseChallenge(challenge, direction, start + 500);
-=======
-    challenge = advanceFacePoseChallenge(
-      challenge,
-      direction,
-      start + 500,
-    );
->>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
   };
 
   hold("center", 0);
