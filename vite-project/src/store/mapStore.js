@@ -8,6 +8,7 @@ export const useMapStore = create((set) => ({
   operationalLayersOpen: false,
   showFeatureLayer: false,
   featureLayerAvailable: false,
+  showGeologyLayer: false,
 
   setMap: (map) => set({ map }),
   setOperationalLayers: (operationalLayers) => set({ operationalLayers }),
@@ -18,4 +19,5 @@ export const useMapStore = create((set) => ({
   setShowFeatureLayer: (showFeatureLayer) => set({ showFeatureLayer }),
   setFeatureLayerAvailable: (featureLayerAvailable) =>
     set({ featureLayerAvailable }),
+  setShowGeologyLayer: (showGeologyLayer) => set({ showGeologyLayer }),
 }));

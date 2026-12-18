@@ -3,6 +3,7 @@ import { useMapStore } from "../store/mapStore.js";
 const OperationalLayers = ({
   serviceLoading,
   serviceError,
+  geologyLayerError,
 }) => {
   const isExpanded = useMapStore((state) => state.operationalLayersOpen);
   const setOperationalLayersOpen = useMapStore(
@@ -15,6 +16,8 @@ const OperationalLayers = ({
   const featureLayerAvailable = useMapStore(
     (state) => state.featureLayerAvailable,
   );
+  const showGeologyLayer = useMapStore((state) => state.showGeologyLayer);
+  const setShowGeologyLayer = useMapStore((state) => state.setShowGeologyLayer);
 
   return (
     <section
@@ -74,6 +77,11 @@ const OperationalLayers = ({
               {serviceError}
             </span>
           )}
+          {geologyLayerError && (
+            <span role="alert" style={{ color: "#b42318" }}>
+              {geologyLayerError}
+            </span>
+          )}
           <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <input
               type="checkbox"
@@ -84,6 +92,16 @@ const OperationalLayers = ({
               }
             />
             Feature Layer
+          </label>
+          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={showGeologyLayer}
+              onChange={(event) =>
+                setShowGeologyLayer(event.target.checked)
+              }
+            />
+            Geology Layer
           </label>
         </div>
       )}

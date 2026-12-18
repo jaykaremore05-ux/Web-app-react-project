@@ -4,6 +4,7 @@ import {
   initializeMediaPipe,
 } from "../../services/mediapipeService";
 import { useMapStore } from "../../store/mapStore";
+import VoiceMapCommands from "../map/VoiceMapCommands.jsx";
 import "./MapGestureControls.css";
 
 const distance = (first, second) =>
@@ -120,7 +121,7 @@ function clampZoom(view, zoom) {
   return Math.max(minZoom, Math.min(maxZoom, zoom));
 }
 
-export default function MapGestureControls() {
+export default function MapGestureControls({ onVoiceCommand }) {
   const map = useMapStore((state) => state.map);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -577,12 +578,12 @@ export default function MapGestureControls() {
           {status}
         </p>
         <small>
-          Hold 2 fingers for 0.6s to open Operational Layers; then hold 1 finger
-          for 0.6s to enable Feature Layer.
+          2 fingers (0.6s): open layers · 1 finger (0.6s): enable Feature Layer.
         </small>
         <small>
-          Open palm pans; pinch/spread zooms; gaze pans and zooms.
+          Palm pans · Pinch/spread zooms · Gaze moves the map.
         </small>
+        <VoiceMapCommands onCommand={onVoiceCommand} />
         <button type="button" onClick={toggleControls}>
           {controlsEnabled ? "Pause controls" : "Resume controls"}
         </button>

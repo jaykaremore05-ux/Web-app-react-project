@@ -45,6 +45,61 @@
   animation: atmosphere-breathe 12s ease-in-out infinite alternate;
 }
 
+.face-satellite-scene {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 84% 66%, rgba(118, 190, 210, 0.2), transparent 54%),
+    radial-gradient(ellipse at 16% 18%, rgba(116, 204, 181, 0.16), transparent 38%),
+    linear-gradient(155deg, #edf7f5 0%, #e9f3f5 54%, #dcebf1 100%);
+  pointer-events: none;
+}
+
+.face-satellite-orbit {
+  position: absolute;
+  top: 17vh;
+  left: 92.3vw;
+  width: 8vw;
+  height: 16vh;
+  border: 1px solid rgba(48, 137, 145, 0.2);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.face-satellite-earth {
+  position: absolute;
+  top: 145vh;
+  left: 95vw;
+  width: 135vw;
+  height: 135vw;
+  overflow: visible;
+  opacity: 0.82;
+  filter: drop-shadow(0 10px 24px rgba(49, 130, 139, 0.12));
+  transform: translate(-50%, -50%);
+}
+
+.face-satellite-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 110px;
+  height: 64px;
+  offset-path: ellipse(4vw 8vh at 92.3vw 17vh);
+  offset-distance: 0%;
+  offset-rotate: auto;
+  animation: satellite-flight 46s linear infinite;
+}
+
+.face-satellite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 3px 4px rgba(46, 85, 95, 0.16));
+}
+
 @keyframes topo-drift {
   from {
     background-position: 48% 48%, 0 0, 0 0;
@@ -62,6 +117,12 @@
 
   to {
     opacity: 1;
+  }
+}
+
+@keyframes satellite-flight {
+  to {
+    offset-distance: 100%;
   }
 }
 
@@ -84,6 +145,7 @@
 
 .face-login-back {
   position: absolute;
+  z-index: 1;
   top: 28px;
   left: max(24px, calc((100% - 1060px) / 2));
   display: inline-flex;
@@ -116,6 +178,8 @@
 }
 
 .face-login-layout {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(390px, 460px);
   align-items: center;
@@ -495,9 +559,57 @@
   animation: face-detection-sweep 1.25s ease-out both;
 }
 
+.face-pose-prompt,
+.face-pose-complete {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  display: grid;
+  gap: 3px;
+  padding: 9px 11px;
+  border: 1px solid rgba(198, 239, 226, 0.3);
+  border-radius: 9px;
+  background: rgba(15, 42, 42, 0.82);
+  color: #f0fff9;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  backdrop-filter: blur(8px);
+}
+
+.face-pose-prompt strong {
+  color: #93ebca;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.face-pose-complete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-color: rgba(43, 175, 130, 0.55);
+  background: rgba(16, 86, 66, 0.88);
+  color: #d7ffec;
+  font-weight: 600;
+}
+
+.face-pose-complete span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(214, 255, 236, 0.18);
+  font-size: 11px;
+}
+
 .face-camera-hint,
 .face-camera-detected {
   position: absolute;
+  z-index: 4;
   right: 12px;
   bottom: 12px;
   left: 12px;
@@ -629,8 +741,13 @@
 @media (prefers-reduced-motion: reduce) {
   .face-login-page::before,
   .face-login-page::after,
-  .face-guide-detail p {
+  .face-guide-detail p,
+  .face-satellite-track {
     animation: none;
+  }
+
+  .face-satellite-track {
+    offset-distance: 10%;
   }
 
   .face-camera-frame.is-detected .face-camera-scan {
@@ -685,6 +802,30 @@
 }
 
 @media (max-width: 700px) {
+  .face-satellite-orbit {
+    top: 6vh;
+    left: 83vw;
+    width: 12vw;
+    height: 5vh;
+  }
+
+  .face-satellite-earth {
+    top: 115vh;
+    left: 68vw;
+    width: 240vw;
+    height: 240vw;
+  }
+
+  .face-satellite-track {
+    width: 76px;
+    height: 44px;
+    offset-path: ellipse(6vw 2.5vh at 83vw 6vh);
+  }
+
+  .face-satellite-earth {
+    opacity: 0.72;
+  }
+
   .face-login-page {
     overflow: auto;
   }
