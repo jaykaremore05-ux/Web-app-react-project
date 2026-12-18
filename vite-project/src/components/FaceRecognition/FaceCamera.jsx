@@ -106,7 +106,11 @@ export default function FaceCamera({ onVerified, onBack }) {
             const nextPoseChallenge = advanceFacePoseChallenge(
               poseChallengeRef.current,
               landmarks ? classifyHeadDirection(landmarks) : null,
+<<<<<<< HEAD
               timestamp,
+=======
+              timestamp
+>>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
             );
             if (nextPoseChallenge !== poseChallengeRef.current) {
               const stepChanged =
@@ -201,7 +205,15 @@ export default function FaceCamera({ onVerified, onBack }) {
       )}
       <div className="face-satellite-scene" aria-hidden="true">
         <span className="face-satellite-orbit" />
+<<<<<<< HEAD
         <svg className="face-satellite-earth" viewBox="0 0 160 160" focusable="false">
+=======
+        <svg
+          className="face-satellite-earth"
+          viewBox="0 0 160 160"
+          focusable="false"
+        >
+>>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
           <defs>
             <radialGradient id="face-earth-ocean" cx="34%" cy="28%">
               <stop offset="0%" stopColor="#c9f0e9" />
@@ -211,7 +223,17 @@ export default function FaceCamera({ onVerified, onBack }) {
               <circle cx="80" cy="80" r="65" />
             </clipPath>
           </defs>
+<<<<<<< HEAD
           <circle cx="80" cy="80" r="68" fill="#a8d8d1" opacity="0.22" />
+=======
+          <circle
+            cx="80"
+            cy="80"
+            r="68"
+            fill="#a8d8d1"
+            opacity="0.22"
+          />
+>>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
           <circle
             cx="80"
             cy="80"
@@ -238,7 +260,15 @@ export default function FaceCamera({ onVerified, onBack }) {
           />
         </svg>
         <div className="face-satellite-track">
+<<<<<<< HEAD
           <svg className="face-satellite" viewBox="0 0 72 42" focusable="false">
+=======
+          <svg
+            className="face-satellite"
+            viewBox="0 0 72 42"
+            focusable="false"
+          >
+>>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
             <g stroke="#547984" strokeLinejoin="round" strokeWidth="1.5">
               <path d="M22 20 17 14M50 20l5-6" fill="none" />
               <rect x="1" y="8" width="17" height="22" rx="2" fill="#a9d6df" />
@@ -337,10 +367,17 @@ export default function FaceCamera({ onVerified, onBack }) {
           <p className="face-login-eyebrow">GIS SURVEYOR PORTAL</p>
           <h1 id="face-login-title">Surveyor verification</h1>
           <p className="face-login-description">
+<<<<<<< HEAD
             Follow the on-screen head movement prompts to continue to your survey map.
+=======
+            Follow the on-screen head movement prompts to continue to your
+            survey map.
+>>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
           </p>
 
-          <div className={`face-camera-frame${faceDetected ? " is-detected" : ""}`}>
+          <div
+            className={`face-camera-frame${faceDetected ? " is-detected" : ""}`}
+          >
             <video ref={videoRef} autoPlay muted playsInline />
             <canvas ref={canvasRef} aria-hidden="true" />
             {error && !cameraReady && (
@@ -360,6 +397,19 @@ export default function FaceCamera({ onVerified, onBack }) {
             {faceDetected && poseStep !== "complete" && (
               <span className="face-pose-prompt">
                 <strong>STEP {headPoseStepNumbers[poseStep]} / 4</strong>
+                {headPosePrompts[poseStep]}
+              </span>
+            )}
+            {faceDetected && poseStep === "complete" && (
+              <span className="face-pose-complete">
+                <span aria-hidden="true">✓</span> Movement check complete
+              </span>
+            )}
+            {faceDetected && poseStep !== "complete" && (
+              <span className="face-pose-prompt">
+                <strong>
+                  STEP {headPoseStepNumbers[poseStep]} / 4
+                </strong>
                 {headPosePrompts[poseStep]}
               </span>
             )}
@@ -411,8 +461,14 @@ export default function FaceCamera({ onVerified, onBack }) {
           )}
 
           <p className="face-demo-notice">
+<<<<<<< HEAD
             Demo mode: head movement is checked, but identity is simulated for Demo
             Surveyor (SURV-001). The captured image is not uploaded or saved.
+=======
+            Demo mode: head movement is checked, but identity is simulated for
+            Demo Surveyor (SURV-001). The captured image is not uploaded or
+            saved.
+>>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
           </p>
         </section>
       </div>

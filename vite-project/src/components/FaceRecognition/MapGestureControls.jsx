@@ -544,8 +544,15 @@ export default function MapGestureControls({ onVoiceCommand }) {
         </p>
         <small>
           2 fingers (0.6s): open layers · 1 finger (0.6s): enable Feature Layer.
+<<<<<<< HEAD
         </small>
         <small>Palm pans · Pinch/spread zooms · Gaze moves the map.</small>
+=======
+        </small>
+        <small>
+          Palm pans · Pinch/spread zooms · Gaze moves the map.
+        </small>
+>>>>>>> f4171920899393b3659980eb9a69bf20be2e2c1b
         <VoiceMapCommands onCommand={onVoiceCommand} />
         <button type="button" onClick={toggleControls}>
           {controlsEnabled ? "Pause controls" : "Resume controls"}
