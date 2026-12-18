@@ -5,13 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "vite build",
     "preview": "vite preview",
+    "format": "prettier --write \"src/**/*.{js,jsx,css,json}\"",
+    "test": "node --test src/services/*.test.js",
     "dev:auth": "node --env-file=.env.local server/index.js",
     "start": "npm run build && node --env-file=.env.local server/index.js"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
+    "prettier": "^3.10.3",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
   },

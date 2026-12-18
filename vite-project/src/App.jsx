@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import OpenLayersMap from "./map/OpenLayersMap.jsx";
 import DrawPolygon from "./features/drawing/DrawPolygon.jsx";
 import MapGestureControls from "./components/FaceRecognition/MapGestureControls";
@@ -8,6 +8,19 @@ import FaceCamera from "./components/FaceRecognition/FaceCamera.jsx";
 function App() {
   const [stage, setStage] = useState("intro");
   const [employee, setEmployee] = useState(null);
+  const voiceCommandHandlerRef = useRef(null);
+
+  const registerVoiceCommandHandler = useCallback((handler) => {
+    voiceCommandHandlerRef.current = handler;
+  }, []);
+
+  const handleVoiceCommand = useCallback((transcript) => {
+    const handler = voiceCommandHandlerRef.current;
+    if (!handler) {
+      throw new Error("The map is still loading. Try that command again.");
+    }
+    return handler(transcript);
+  }, []);
 
   if (stage === "intro") {
     return <EarthIntro onEnter={() => setStage("survey")} />;
@@ -35,9 +48,9 @@ function App() {
           </span>
         </div>
       </header>
-      <OpenLayersMap />
+      <OpenLayersMap onVoiceCommandReady={registerVoiceCommandHandler} />
       <DrawPolygon />
-      <MapGestureControls />
+      <MapGestureControls onVoiceCommand={handleVoiceCommand} />
     </div>
   );
 }

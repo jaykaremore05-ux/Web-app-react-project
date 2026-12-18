@@ -4,10 +4,10 @@ import {
   initializeMediaPipe,
 } from "../../services/mediapipeService";
 import { useMapStore } from "../../store/mapStore";
+import VoiceMapCommands from "../map/VoiceMapCommands.jsx";
 import "./MapGestureControls.css";
 
-const distance = (first, second) =>
-  Math.hypot(first.x - second.x, first.y - second.y);
+const distance = (first, second) => Math.hypot(first.x - second.x, first.y - second.y);
 
 function isOpenPalm(landmarks) {
   const wrist = landmarks[0];
@@ -21,17 +21,14 @@ function isOpenPalm(landmarks) {
   return fingerJoints.every(
     ([tipIndex, jointIndex]) =>
       distance(wrist, landmarks[tipIndex]) >
-      distance(wrist, landmarks[jointIndex]) * 1.12
+      distance(wrist, landmarks[jointIndex]) * 1.12,
   );
 }
 
 function getLayerPanelGesture(landmarks) {
   const wrist = landmarks[0];
   const palmSize = distance(wrist, landmarks[9]);
-  if (
-    palmSize === 0 ||
-    distance(landmarks[4], landmarks[8]) / palmSize < 0.58
-  ) {
+  if (palmSize === 0 || distance(landmarks[4], landmarks[8]) / palmSize < 0.58) {
     return null;
   }
 
@@ -43,7 +40,7 @@ function getLayerPanelGesture(landmarks) {
   ].map(
     ([tipIndex, jointIndex]) =>
       distance(wrist, landmarks[tipIndex]) >
-      distance(wrist, landmarks[jointIndex]) * 1.12
+      distance(wrist, landmarks[jointIndex]) * 1.12,
   );
 
   if (extended[0] && extended[1] && !extended[2] && !extended[3]) {
@@ -63,7 +60,7 @@ function getPalmCenter(landmarks) {
       x: center.x + point.x / palmPoints.length,
       y: center.y + point.y / palmPoints.length,
     }),
-    { x: 0, y: 0 }
+    { x: 0, y: 0 },
   );
 }
 
@@ -77,12 +74,8 @@ function getEyeGaze(landmarks, irisIndex, cornerA, cornerB, upper, lower) {
   if (eyeHeight === 0 || eyeWidth === 0) return null;
 
   return {
-    x:
-      (iris.x - Math.min(firstCorner.x, secondCorner.x)) /
-      eyeWidth,
-    y:
-      (iris.y - (landmarks[upper].y + landmarks[lower].y) / 2) /
-      eyeHeight,
+    x: (iris.x - Math.min(firstCorner.x, secondCorner.x)) / eyeWidth,
+    y: (iris.y - (landmarks[upper].y + landmarks[lower].y) / 2) / eyeHeight,
   };
 }
 
@@ -120,7 +113,7 @@ function clampZoom(view, zoom) {
   return Math.max(minZoom, Math.min(maxZoom, zoom));
 }
 
-export default function MapGestureControls() {
+export default function MapGestureControls({ onVoiceCommand }) {
   const map = useMapStore((state) => state.map);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -170,8 +163,8 @@ export default function MapGestureControls() {
         event.clientX - drag.offsetX,
         event.clientY - drag.offsetY,
         width,
-        height
-      )
+        height,
+      ),
     );
   };
 
@@ -200,8 +193,8 @@ export default function MapGestureControls() {
         (position?.x ?? bounds.left) + offset[0],
         (position?.y ?? bounds.top) + offset[1],
         bounds.width,
-        bounds.height
-      )
+        bounds.height,
+      ),
     );
   };
 
@@ -284,14 +277,8 @@ export default function MapGestureControls() {
               ? Math.min((timestamp - previousTimestamp) / 1000, 0.05)
               : 0;
             previousTimestamp = timestamp;
-            const faceResult = faceLandmarker.detectForVideo(
-              currentVideo,
-              timestamp
-            );
-            const handResult = handLandmarker.detectForVideo(
-              currentVideo,
-              timestamp
-            );
+            const faceResult = faceLandmarker.detectForVideo(currentVideo, timestamp);
+            const handResult = handLandmarker.detectForVideo(currentVideo, timestamp);
             const face = faceResult.faceLandmarks[0];
             const hands = handResult.landmarks;
             drawHandLandmarks(canvas, currentVideo, hands);
@@ -301,9 +288,7 @@ export default function MapGestureControls() {
             const resolution = view.getResolution();
             const hand = hands[0];
             let handGestureActive = false;
-            const layerPanelGesture = hand
-              ? getLayerPanelGesture(hand)
-              : null;
+            const layerPanelGesture = hand ? getLayerPanelGesture(hand) : null;
 
             if (layerPanelGesture) {
               const gestureState = layerPanelGestureRef.current;
@@ -324,17 +309,17 @@ export default function MapGestureControls() {
                   if (layerPanelGesture === "two-finger") {
                     useMapStore.getState().setOperationalLayersOpen(true);
                     updateStatus(
-                      "Operational Layers opened. Hold one finger to enable Feature Layer."
+                      "Operational Layers opened. Hold one finger to enable Feature Layer.",
                     );
                   } else {
                     const layerState = useMapStore.getState();
                     if (!layerState.operationalLayersOpen) {
                       updateStatus(
-                        "Hold two fingers first to open Operational Layers."
+                        "Hold two fingers first to open Operational Layers.",
                       );
                     } else if (!layerState.featureLayerAvailable) {
                       updateStatus(
-                        "Feature Layer is not ready. Check its service status in Operational Layers."
+                        "Feature Layer is not ready. Check its service status in Operational Layers.",
                       );
                     } else {
                       layerState.setShowFeatureLayer(true);
@@ -346,7 +331,7 @@ export default function MapGestureControls() {
                 updateStatus(
                   layerPanelGesture === "two-finger"
                     ? "Hold two fingers to open Operational Layers."
-                    : "Hold one finger to select Feature Layer."
+                    : "Hold one finger to select Feature Layer.",
                 );
               }
             } else {
@@ -383,29 +368,20 @@ export default function MapGestureControls() {
                 previousPalmRef.current = null;
                 const palmSize = distance(hand[0], hand[9]);
                 const pinchGap =
-                  palmSize === 0
-                    ? Infinity
-                    : distance(hand[4], hand[8]) / palmSize;
+                  palmSize === 0 ? Infinity : distance(hand[4], hand[8]) / palmSize;
 
-                if (
-                  pinchActiveRef.current
-                    ? pinchGap < 1.05
-                    : pinchGap < 0.58
-                ) {
+                if (pinchActiveRef.current ? pinchGap < 1.05 : pinchGap < 0.58) {
                   if (previousPinchGapRef.current !== null) {
-                    const zoomDelta =
-                      (pinchGap - previousPinchGapRef.current) * 4;
+                    const zoomDelta = (pinchGap - previousPinchGapRef.current) * 4;
                     if (Math.abs(zoomDelta) > 0.005) {
-                      view.setZoom(
-                        clampZoom(view, view.getZoom() + zoomDelta)
-                      );
+                      view.setZoom(clampZoom(view, view.getZoom() + zoomDelta));
                     }
                   }
                   pinchActiveRef.current = true;
                   previousPinchGapRef.current = pinchGap;
                   handGestureActive = true;
                   updateStatus(
-                    "Pinch together to zoom out, spread to zoom in; open palm to pan."
+                    "Pinch together to zoom out, spread to zoom in; open palm to pan.",
                   );
                 } else {
                   previousPinchGapRef.current = null;
@@ -421,9 +397,7 @@ export default function MapGestureControls() {
             if (!face) {
               gazeBaselineRef.current = null;
               if (!handGestureActive) {
-                updateStatus(
-                  "No face detected. Show your face for eye controls."
-                );
+                updateStatus("No face detected. Show your face for eye controls.");
               }
               return;
             }
@@ -433,9 +407,7 @@ export default function MapGestureControls() {
             if (!gazeBaselineRef.current) {
               gazeBaselineRef.current = gaze;
               if (!handGestureActive) {
-                updateStatus(
-                  "Eyes centered. Look left/right to pan, up/down to zoom."
-                );
+                updateStatus("Eyes centered. Look left/right to pan, up/down to zoom.");
               }
               return;
             }
@@ -452,13 +424,12 @@ export default function MapGestureControls() {
             if (center && currentResolution && elapsedSeconds > 0) {
               const horizontalStrength = Math.max(
                 -1,
-                Math.min(1, (gazeDeltaX - Math.sign(gazeDeltaX) * 0.12) / 0.2)
+                Math.min(1, (gazeDeltaX - Math.sign(gazeDeltaX) * 0.12) / 0.2),
               );
               if (Math.abs(gazeDeltaX) > 0.12) {
                 const pixelsPerSecond = horizontalStrength * 220;
                 view.setCenter([
-                  center[0] +
-                    pixelsPerSecond * currentResolution * elapsedSeconds,
+                  center[0] + pixelsPerSecond * currentResolution * elapsedSeconds,
                   center[1],
                 ]);
               }
@@ -466,22 +437,19 @@ export default function MapGestureControls() {
               if (Math.abs(gazeDeltaY) > 0.12) {
                 const verticalStrength = Math.max(
                   -1,
-                  Math.min(
-                    1,
-                    (gazeDeltaY - Math.sign(gazeDeltaY) * 0.12) / 0.2
-                  )
+                  Math.min(1, (gazeDeltaY - Math.sign(gazeDeltaY) * 0.12) / 0.2),
                 );
                 view.setZoom(
                   clampZoom(
                     view,
-                    view.getZoom() - verticalStrength * 2 * elapsedSeconds
-                  )
+                    view.getZoom() - verticalStrength * 2 * elapsedSeconds,
+                  ),
                 );
               }
             }
 
             updateStatus(
-              "Gaze: look left/right to pan, up to zoom in, down to zoom out."
+              "Gaze: look left/right to pan, up to zoom in, down to zoom out.",
             );
           } catch (processingError) {
             cancelAnimationFrame(animationId);
@@ -490,7 +458,7 @@ export default function MapGestureControls() {
             updateStatus(
               processingError instanceof Error
                 ? processingError.message
-                : "Camera gesture processing failed."
+                : "Camera gesture processing failed.",
             );
           }
         };
@@ -503,7 +471,7 @@ export default function MapGestureControls() {
           updateStatus(
             cameraError instanceof Error
               ? cameraError.message
-              : "Could not start camera gesture controls."
+              : "Could not start camera gesture controls.",
           );
         }
       }
@@ -523,9 +491,7 @@ export default function MapGestureControls() {
     const nextEnabled = !controlsEnabled;
     controlsEnabledRef.current = nextEnabled;
     setControlsEnabled(nextEnabled);
-    setStatus(
-      nextEnabled ? "Camera controls active." : "Camera controls paused."
-    );
+    setStatus(nextEnabled ? "Camera controls active." : "Camera controls paused.");
   };
 
   return (
@@ -577,12 +543,10 @@ export default function MapGestureControls() {
           {status}
         </p>
         <small>
-          Hold 2 fingers for 0.6s to open Operational Layers; then hold 1 finger
-          for 0.6s to enable Feature Layer.
+          2 fingers (0.6s): open layers · 1 finger (0.6s): enable Feature Layer.
         </small>
-        <small>
-          Open palm pans; pinch/spread zooms; gaze pans and zooms.
-        </small>
+        <small>Palm pans · Pinch/spread zooms · Gaze moves the map.</small>
+        <VoiceMapCommands onCommand={onVoiceCommand} />
         <button type="button" onClick={toggleControls}>
           {controlsEnabled ? "Pause controls" : "Resume controls"}
         </button>

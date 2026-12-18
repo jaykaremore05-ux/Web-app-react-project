@@ -1,4 +1,3 @@
-
 import axios from "axios";
 
 export const getLayers = async (serviceUrl) => {
@@ -18,9 +17,7 @@ export const getLayers = async (serviceUrl) => {
   }
 
   if (!Array.isArray(response.data?.layers)) {
-    throw new Error(
-      "The URL did not return ArcGIS FeatureServer layer metadata.",
-    );
+    throw new Error("The URL did not return ArcGIS FeatureServer layer metadata.");
   }
 
   const layers = response.data.layers.filter(

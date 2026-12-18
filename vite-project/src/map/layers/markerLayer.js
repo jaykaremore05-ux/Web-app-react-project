@@ -9,9 +9,10 @@ import { Style, Circle, Fill, Stroke } from "ol/style";
 import { fromLonLat } from "ol/proj";
 
 const marker = new Feature({
-  geometry: new Point(
-    fromLonLat([79.0882, 21.1458])
-  ),
+  name: "Nagpur",
+  category: "Survey reference point",
+  description: "Demo location marker",
+  geometry: new Point(fromLonLat([79.0882, 21.1458])),
 });
 
 marker.setStyle(
@@ -28,7 +29,7 @@ marker.setStyle(
         width: 2,
       }),
     }),
-  })
+  }),
 );
 
 const markerLayer = new VectorLayer({

@@ -30,12 +30,12 @@ const geologyLayer = new VectorLayer({
   source: new VectorSource({
     format: new EsriJSON(),
 
-    url:
-      "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Energy/Geology/FeatureServer/1/query?where=1=1&outFields=*&returnGeometry=true&f=pjson",
+    url: "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Energy/Geology/FeatureServer/1/query?where=1=1&outFields=*&returnGeometry=true&f=pjson",
   }),
   style: geologyStyle,
+  visible: false,
 });
 
-geologyLayer.set("title", "Geology Layer");
+geologyLayer.set("title", "Geology");
 
 export default geologyLayer;

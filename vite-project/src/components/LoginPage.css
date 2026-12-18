@@ -115,7 +115,9 @@ body {
   font-size: 8px;
   letter-spacing: 0.7px;
   backdrop-filter: blur(9px);
-  transition: background 180ms ease, border-color 180ms ease;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease;
 }
 
 .map-theme-toggle:hover {
@@ -199,7 +201,10 @@ body {
   border: 1px solid rgba(53, 91, 73, 0.3);
   border-radius: 6px;
   background: transparent;
-  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background 180ms ease;
 }
 
 .login-input-wrap:focus-within {
@@ -286,7 +291,10 @@ body {
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+  transition:
+    transform 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .map-login-submit:hover:not(:disabled) {
@@ -403,21 +411,46 @@ body {
 }
 
 @keyframes globe-rotation {
-  from { transform: rotateY(0deg) rotateZ(-8deg); }
-  to { transform: rotateY(360deg) rotateZ(-8deg); }
+  from {
+    transform: rotateY(0deg) rotateZ(-8deg);
+  }
+  to {
+    transform: rotateY(360deg) rotateZ(-8deg);
+  }
 }
 
 @keyframes globe-journey {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
-  12% { opacity: 1; transform: translate(-50%, -50%) scale(0.78); }
-  62% { opacity: 1; transform: translate(-50%, -50%) scale(0.94); }
-  78% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.78);
+  }
+  62% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.5);
+  }
 }
 
 @keyframes india-earth-arrives {
-  from { opacity: 0; transform: scale(1.22); }
-  to { opacity: 1; transform: scale(1.15); }
+  from {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.15);
+  }
 }
 
 @keyframes login-arrives {

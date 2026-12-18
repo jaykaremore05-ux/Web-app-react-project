@@ -4,15 +4,15 @@ import SearchBox from "../components/map/SearchBox.jsx";
 import Legend from "../components/map/Legend.jsx";
 import OperationalLayers from "../components/OperationalLayers.jsx";
 
-import { osmLayer } from "./layers/baseLayers.js";
+import { osmLayer, satelliteLayer } from "./layers/baseLayers.js";
 import markerLayer from "./layers/markerLayer.js";
-import {
-  createFeatureLayer,
-  featureLayerStyle,
-} from "./layers/featureLayer.js";
+import geologyLayer from "./layers/geoJsonLayer.js";
+import { createFeatureLayer, featureLayerStyle } from "./layers/featureLayer.js";
 
 import { useMapStore } from "../store/mapStore.js";
 import { getLayers } from "../services/featureService.js";
+import { parseMapVoiceCommand } from "../services/mapVoiceCommandService.js";
+import { searchMapLocation } from "../services/locationSearchService.js";
 import MapPopup from "../components/MapPopup";
 import Overlay from "ol/Overlay";
 
@@ -34,19 +34,18 @@ const fitFeatureLayer = (mapInstance, layer) => {
   });
 };
 
-const OpenLayersMap = () => {
+const OpenLayersMap = ({ onVoiceCommandReady }) => {
   const mapRef = useRef(null);
   const popupRef = useRef(null);
   const popupTitleRef = useRef(null);
   const popupContentRef = useRef(null);
   const popupOverlayRef = useRef(null);
+  const selectedFeatureRef = useRef(null);
 
   const map = useMapStore((state) => state.map);
   const setMap = useMapStore((state) => state.setMap);
   const showFeatureLayer = useMapStore((state) => state.showFeatureLayer);
-  const setShowFeatureLayer = useMapStore(
-    (state) => state.setShowFeatureLayer,
-  );
+  const setShowFeatureLayer = useMapStore((state) => state.setShowFeatureLayer);
   const setFeatureLayerAvailable = useMapStore(
     (state) => state.setFeatureLayerAvailable,
   );
@@ -58,14 +57,44 @@ const OpenLayersMap = () => {
     popupOverlayRef.current?.setPosition(undefined);
   }, []);
 
+  const showFeatureDetails = useCallback((selection) => {
+    const titleElement = popupTitleRef.current;
+    const contentElement = popupContentRef.current;
+    const popupOverlay = popupOverlayRef.current;
+    if (!titleElement || !contentElement || !popupOverlay) {
+      throw new Error("Feature details are not ready yet.");
+    }
+
+    const { feature, layer, coordinate } = selection;
+    titleElement.textContent = layer?.get("title") ?? "Feature details";
+    contentElement.replaceChildren();
+
+    Object.entries(feature.getProperties()).forEach(([key, value]) => {
+      if (key === "geometry") return;
+
+      const row = document.createElement("div");
+      const label = document.createElement("b");
+      label.textContent = `${key}: `;
+
+      const valueElement = document.createElement("span");
+      valueElement.textContent = String(value);
+
+      row.append(label, valueElement);
+      contentElement.append(row);
+    });
+
+    popupOverlay.setPosition(coordinate);
+  }, []);
+
   useEffect(() => {
+    osmLayer.setVisible(true);
+    satelliteLayer.setVisible(false);
+    geologyLayer.setVisible(false);
+
     const mapInstance = new Map({
       target: mapRef.current,
 
-      layers: [
-        osmLayer,
-        markerLayer,
-      ],
+      layers: [osmLayer, satelliteLayer, geologyLayer, markerLayer],
 
       view: new View({
         center: [-13184156.9368, 4089752.4406],
@@ -91,30 +120,16 @@ const OpenLayersMap = () => {
 
       mapInstance.forEachFeatureAtPixel(event.pixel, (feature, layer) => {
         found = true;
-        popupTitleRef.current.textContent =
-          layer?.get("title") ?? "Feature details";
-        const popupContent = popupContentRef.current;
-        popupContent.replaceChildren();
-
-        Object.entries(feature.getProperties()).forEach(([key, value]) => {
-          if (key === "geometry") return;
-
-          const row = document.createElement("div");
-          const label = document.createElement("b");
-          label.textContent = `${key}: `;
-
-          const valueElement = document.createElement("span");
-          valueElement.textContent = String(value);
-
-          row.append(label, valueElement);
-          popupContent.append(row);
-        });
-
-        popupOverlay.setPosition(event.coordinate);
+        const selection = { feature, layer, coordinate: event.coordinate };
+        selectedFeatureRef.current = selection;
+        showFeatureDetails(selection);
         return true;
       });
 
-      if (!found) popupOverlay.setPosition(undefined);
+      if (!found) {
+        selectedFeatureRef.current = null;
+        popupOverlay.setPosition(undefined);
+      }
     });
 
     setMap(mapInstance);
@@ -126,7 +141,7 @@ const OpenLayersMap = () => {
       mapInstance.setTarget(null);
       setMap(null);
     };
-  }, [setMap]);
+  }, [setMap, showFeatureDetails]);
 
   useEffect(() => {
     if (!map) return undefined;
@@ -165,9 +180,7 @@ const OpenLayersMap = () => {
           source.once("featuresloadend", () => {
             if (cancelled) return;
             if (source.getFeatures().length === 0) {
-              setFeatureLayerError(
-                "The Feature Layer service returned no features.",
-              );
+              setFeatureLayerError("The Feature Layer service returned no features.");
               return;
             }
 
@@ -220,24 +233,128 @@ const OpenLayersMap = () => {
       const longitude = Number(location.lon);
       const latitude = Number(location.lat);
 
-      if (
-        !Number.isFinite(longitude) ||
-        !Number.isFinite(latitude)
-      ) {
+      if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) {
         return;
       }
 
       map?.getView().animate({
-        center: fromLonLat([
-          longitude,
-          latitude,
-        ]),
+        center: fromLonLat([longitude, latitude]),
         zoom: 14,
         duration: 500,
       });
     },
-    [map]
+    [map],
   );
+
+  const handleVoiceCommand = useCallback(
+    async (transcript) => {
+      if (!map) throw new Error("The map is still loading. Try again shortly.");
+
+      const command = parseMapVoiceCommand(transcript);
+      const mapStore = useMapStore.getState();
+
+      if (command.type === "zoom-in" || command.type === "zoom-out") {
+        const view = map.getView();
+        const currentZoom = view.getZoom() ?? 0;
+        const zoom =
+          command.type === "zoom-in"
+            ? Math.min(view.getMaxZoom() ?? 28, currentZoom + 1)
+            : Math.max(view.getMinZoom() ?? 0, currentZoom - 1);
+        view.animate({ zoom, duration: 350 });
+        return command.type === "zoom-in" ? "Zooming in." : "Zooming out.";
+      }
+
+      if (command.type === "open-layers") {
+        mapStore.setOperationalLayersOpen(true);
+        return "Operational Layers opened.";
+      }
+
+      if (command.type === "enable-feature-layer") {
+        mapStore.setOperationalLayersOpen(true);
+        if (!mapStore.featureLayerAvailable) {
+          throw new Error(
+            "Feature Layer is not ready. Check its service status in Operational Layers.",
+          );
+        }
+        mapStore.setShowFeatureLayer(true);
+        return "Feature Layer enabled.";
+      }
+
+      if (command.type === "disable-feature-layer") {
+        if (!mapStore.featureLayerAvailable) {
+          throw new Error(
+            "Feature Layer is not ready. Check its service status in Operational Layers.",
+          );
+        }
+        mapStore.setShowFeatureLayer(false);
+        return "Feature Layer hidden.";
+      }
+
+      if (command.type === "set-layer-visibility") {
+        const layer = map.getAllLayers().find((candidate) =>
+          String(candidate.get("title") ?? "")
+            .toLowerCase()
+            .includes(command.layer),
+        );
+        if (!layer) {
+          throw new Error(`${command.layer} layer was not found on the map.`);
+        }
+        layer.setVisible(command.visible);
+        return `${command.layer} layer ${command.visible ? "shown" : "hidden"}.`;
+      }
+
+      if (command.type === "set-basemap") {
+        osmLayer.setVisible(false);
+        satelliteLayer.setVisible(true);
+        return "Satellite basemap enabled.";
+      }
+
+      if (command.type === "search-location") {
+        const location = await searchMapLocation(command.query);
+        handleSearch(location);
+        return `Showing ${location.display_name ?? command.query} on the map.`;
+      }
+
+      if (command.type === "show-details") {
+        const selected = selectedFeatureRef.current;
+        const selectedIsVisible = selected && (selected.layer?.getVisible?.() ?? true);
+        const markerFeature = markerLayer.getSource().getFeatures()[0];
+        const useSelected = command.target !== "red-dot" && selectedIsVisible;
+        const selection = useSelected
+          ? selected
+          : {
+              feature: markerFeature,
+              layer: markerLayer,
+              coordinate: markerFeature?.getGeometry()?.getCoordinates(),
+            };
+
+        if (!selection?.feature || !selection.coordinate) {
+          throw new Error("No map feature is available to show details for.");
+        }
+
+        if (!useSelected && map) {
+          map.getView().animate({
+            center: selection.coordinate,
+            zoom: 14,
+            duration: 500,
+          });
+        }
+
+        showFeatureDetails(selection);
+        return `Showing details for ${selection.layer?.get("title") ?? "the selected feature"}.`;
+      }
+
+      throw new Error(
+        `I heard "${transcript}", but did not recognize that command. Try "open operational layers", "search Nagpur", or "show details".`,
+      );
+    },
+    [handleSearch, map, showFeatureDetails],
+  );
+
+  useEffect(() => {
+    onVoiceCommandReady?.(handleVoiceCommand);
+    return () => onVoiceCommandReady?.(null);
+  }, [handleVoiceCommand, onVoiceCommandReady]);
 
   return (
     <div

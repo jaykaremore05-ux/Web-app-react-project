@@ -1,20 +1,13 @@
 import { useMapStore } from "../store/mapStore.js";
 
-const OperationalLayers = ({
-  serviceLoading,
-  serviceError,
-}) => {
+const OperationalLayers = ({ serviceLoading, serviceError }) => {
   const isExpanded = useMapStore((state) => state.operationalLayersOpen);
   const setOperationalLayersOpen = useMapStore(
     (state) => state.setOperationalLayersOpen,
   );
   const showFeatureLayer = useMapStore((state) => state.showFeatureLayer);
-  const setShowFeatureLayer = useMapStore(
-    (state) => state.setShowFeatureLayer,
-  );
-  const featureLayerAvailable = useMapStore(
-    (state) => state.featureLayerAvailable,
-  );
+  const setShowFeatureLayer = useMapStore((state) => state.setShowFeatureLayer);
+  const featureLayerAvailable = useMapStore((state) => state.featureLayerAvailable);
 
   return (
     <section
@@ -66,9 +59,7 @@ const OperationalLayers = ({
             padding: "0 12px 12px",
           }}
         >
-          {serviceLoading && (
-            <span role="status">Loading FeatureServer layer…</span>
-          )}
+          {serviceLoading && <span role="status">Loading FeatureServer layer…</span>}
           {serviceError && (
             <span role="alert" style={{ color: "#b42318" }}>
               {serviceError}
@@ -79,9 +70,7 @@ const OperationalLayers = ({
               type="checkbox"
               checked={showFeatureLayer}
               disabled={!featureLayerAvailable}
-              onChange={(event) =>
-                setShowFeatureLayer(event.target.checked)
-              }
+              onChange={(event) => setShowFeatureLayer(event.target.checked)}
             />
             Feature Layer
           </label>

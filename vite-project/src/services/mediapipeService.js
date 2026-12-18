@@ -16,7 +16,7 @@ function initializeVisionTasks() {
 
   if (!visionInitializationPromise) {
     visionInitializationPromise = FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm"
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm",
     )
       .then((vision) => {
         visionTasks = vision;

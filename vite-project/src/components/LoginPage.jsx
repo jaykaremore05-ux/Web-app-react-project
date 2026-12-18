@@ -55,7 +55,7 @@ export default function LoginPage({ onLogin, authReady = true, authError = "" })
       setError(
         loginError instanceof Error
           ? loginError.message
-          : "Sign-in failed. Please try again."
+          : "Sign-in failed. Please try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -63,10 +63,7 @@ export default function LoginPage({ onLogin, authReady = true, authError = "" })
   };
 
   return (
-    <main
-      className="map-login-page"
-      data-theme={theme}
-    >
+    <main className="map-login-page" data-theme={theme}>
       <div className="map-login-visual" aria-hidden="true">
         <MapArtwork />
       </div>
@@ -74,7 +71,7 @@ export default function LoginPage({ onLogin, authReady = true, authError = "" })
       <button
         className="map-theme-toggle"
         type="button"
-        onClick={() => setTheme((current) => current === "light" ? "dark" : "light")}
+        onClick={() => setTheme((current) => (current === "light" ? "dark" : "light"))}
         aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
         title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
       >
@@ -94,9 +91,7 @@ export default function LoginPage({ onLogin, authReady = true, authError = "" })
       <section className="map-login-panel" aria-labelledby="login-title">
         <div className="map-login-form-wrap">
           <h1 id="login-title">Login</h1>
-          <p className="login-subtitle">
-            Sign in to access the GIS Surveyor Portal.
-          </p>
+          <p className="login-subtitle">Sign in to access the GIS Surveyor Portal.</p>
 
           <form className="map-login-form" onSubmit={handleSubmit}>
             <label htmlFor="login-email">Email / Username</label>

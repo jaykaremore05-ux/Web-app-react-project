@@ -19,10 +19,16 @@ function Legend() {
     >
       <strong>Legend</strong>
       <span>
-        <span aria-hidden="true" style={{ color: "red" }}>●</span> Nagpur marker
+        <span aria-hidden="true" style={{ color: "red" }}>
+          ●
+        </span>{" "}
+        Nagpur marker
       </span>
       <span>
-        <span aria-hidden="true" style={{ color: "#e63946" }}>━</span> Drawn polygon
+        <span aria-hidden="true" style={{ color: "#e63946" }}>
+          ━
+        </span>{" "}
+        Drawn polygon
       </span>
     </aside>
   );

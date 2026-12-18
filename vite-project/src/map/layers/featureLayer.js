@@ -16,12 +16,7 @@ export const featureLayerStyle = new Style({
   stroke: new Stroke({ color: "red", width: 2 }),
 });
 
-export const createFeatureLayer = (
-  serviceUrl,
-  layerId,
-  layerName,
-  style,
-) => {
+export const createFeatureLayer = (serviceUrl, layerId, layerName, style) => {
   const query = new URLSearchParams({
     where: "1=1",
     outFields: "*",
