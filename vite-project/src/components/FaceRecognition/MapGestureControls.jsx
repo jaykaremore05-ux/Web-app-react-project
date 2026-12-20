@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  initializeHandLandmarker,
-  initializeMediaPipe,
-} from "../../services/mediapipeService";
+  LuGrip,
+  LuHand,
+  LuLayers,
+  LuMove,
+  LuPause,
+  LuPlay,
+  LuZoomIn,
+} from "react-icons/lu";
+import { initializeHandLandmarker } from "../../services/mediapipeService";
+import {
+  getPinchZoomDelta,
+  smoothPinchGap,
+} from "../../services/handZoomGestureService.js";
 import { useMapStore } from "../../store/mapStore";
 import VoiceMapCommands from "../map/VoiceMapCommands.jsx";
 import "./MapGestureControls.css";
@@ -64,32 +74,6 @@ function getPalmCenter(landmarks) {
   );
 }
 
-function getEyeGaze(landmarks, irisIndex, cornerA, cornerB, upper, lower) {
-  const iris = landmarks[irisIndex];
-  const firstCorner = landmarks[cornerA];
-  const secondCorner = landmarks[cornerB];
-  const eyeHeight = Math.abs(landmarks[lower].y - landmarks[upper].y);
-  const eyeWidth = Math.abs(firstCorner.x - secondCorner.x);
-
-  if (eyeHeight === 0 || eyeWidth === 0) return null;
-
-  return {
-    x: (iris.x - Math.min(firstCorner.x, secondCorner.x)) / eyeWidth,
-    y: (iris.y - (landmarks[upper].y + landmarks[lower].y) / 2) / eyeHeight,
-  };
-}
-
-function getGaze(landmarks) {
-  const leftEye = getEyeGaze(landmarks, 468, 33, 133, 159, 145);
-  const rightEye = getEyeGaze(landmarks, 473, 362, 263, 386, 374);
-  if (!leftEye || !rightEye) return null;
-
-  return {
-    x: (leftEye.x + rightEye.x) / 2,
-    y: (leftEye.y + rightEye.y) / 2,
-  };
-}
-
 function drawHandLandmarks(canvas, video, hands) {
   if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
   if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
@@ -121,8 +105,9 @@ export default function MapGestureControls({ onVoiceCommand }) {
   const dragRef = useRef(null);
   const previousPalmRef = useRef(null);
   const previousPinchGapRef = useRef(null);
+  const widestPinchGapRef = useRef(null);
+  const smoothedPinchGapRef = useRef(null);
   const pinchActiveRef = useRef(false);
-  const gazeBaselineRef = useRef(null);
   const layerPanelGestureRef = useRef({
     gesture: null,
     startedAt: 0,
@@ -130,7 +115,7 @@ export default function MapGestureControls({ onVoiceCommand }) {
   });
   const controlsEnabledRef = useRef(true);
   const [controlsEnabled, setControlsEnabled] = useState(true);
-  const [status, setStatus] = useState("Starting camera controls...");
+  const [status, setStatus] = useState("Starting hand controls...");
   const [panelPosition, setPanelPosition] = useState(null);
 
   const clampPanelPosition = (x, y, width, height) => ({
@@ -205,7 +190,6 @@ export default function MapGestureControls({ onVoiceCommand }) {
     let animationId;
     let stream;
     let previousVideoTime = -1;
-    let previousTimestamp = 0;
 
     const updateStatus = (nextStatus) => {
       setStatus((current) => (current === nextStatus ? current : nextStatus));
@@ -232,10 +216,7 @@ export default function MapGestureControls({ onVoiceCommand }) {
         video.srcObject = stream;
         await video.play();
 
-        const [faceLandmarker, handLandmarker] = await Promise.all([
-          initializeMediaPipe(),
-          initializeHandLandmarker(),
-        ]);
+        const handLandmarker = await initializeHandLandmarker();
         if (cancelled) return;
 
         const processFrame = () => {
@@ -261,25 +242,19 @@ export default function MapGestureControls({ onVoiceCommand }) {
               updateStatus("Camera controls paused.");
               previousPalmRef.current = null;
               previousPinchGapRef.current = null;
+              widestPinchGapRef.current = null;
+              smoothedPinchGapRef.current = null;
               pinchActiveRef.current = false;
-              gazeBaselineRef.current = null;
               layerPanelGestureRef.current = {
                 gesture: null,
                 startedAt: 0,
                 triggered: false,
               };
-              previousTimestamp = 0;
               return;
             }
 
             const timestamp = performance.now();
-            const elapsedSeconds = previousTimestamp
-              ? Math.min((timestamp - previousTimestamp) / 1000, 0.05)
-              : 0;
-            previousTimestamp = timestamp;
-            const faceResult = faceLandmarker.detectForVideo(currentVideo, timestamp);
             const handResult = handLandmarker.detectForVideo(currentVideo, timestamp);
-            const face = faceResult.faceLandmarks[0];
             const hands = handResult.landmarks;
             drawHandLandmarks(canvas, currentVideo, hands);
 
@@ -300,6 +275,8 @@ export default function MapGestureControls({ onVoiceCommand }) {
 
               previousPalmRef.current = null;
               previousPinchGapRef.current = null;
+              widestPinchGapRef.current = null;
+              smoothedPinchGapRef.current = null;
               pinchActiveRef.current = false;
               handGestureActive = true;
 
@@ -361,6 +338,8 @@ export default function MapGestureControls({ onVoiceCommand }) {
                 }
                 previousPalmRef.current = palmCenter;
                 previousPinchGapRef.current = null;
+                widestPinchGapRef.current = null;
+                smoothedPinchGapRef.current = null;
                 pinchActiveRef.current = false;
                 handGestureActive = true;
                 updateStatus("Open palm: move your hand to pan the map.");
@@ -370,87 +349,67 @@ export default function MapGestureControls({ onVoiceCommand }) {
                 const pinchGap =
                   palmSize === 0 ? Infinity : distance(hand[4], hand[8]) / palmSize;
 
-                if (pinchActiveRef.current ? pinchGap < 1.05 : pinchGap < 0.58) {
+                if (pinchActiveRef.current || pinchGap < 0.58) {
+                  if (!pinchActiveRef.current) {
+                    pinchActiveRef.current = true;
+                    smoothedPinchGapRef.current = pinchGap;
+                    previousPinchGapRef.current = pinchGap;
+                    widestPinchGapRef.current = pinchGap;
+                  }
+
+                  const smoothedGap = smoothPinchGap(
+                    smoothedPinchGapRef.current,
+                    pinchGap,
+                  );
+                  smoothedPinchGapRef.current = smoothedGap;
+
                   if (previousPinchGapRef.current !== null) {
-                    const zoomDelta = (pinchGap - previousPinchGapRef.current) * 4;
+                    const widestGap = Math.max(
+                      widestPinchGapRef.current ?? smoothedGap,
+                      smoothedGap,
+                    );
+                    const zoomDelta = getPinchZoomDelta(
+                      previousPinchGapRef.current,
+                      smoothedGap,
+                      widestGap,
+                    );
                     if (Math.abs(zoomDelta) > 0.005) {
                       view.setZoom(clampZoom(view, view.getZoom() + zoomDelta));
                     }
                   }
-                  pinchActiveRef.current = true;
-                  previousPinchGapRef.current = pinchGap;
+
+                  widestPinchGapRef.current = Math.max(
+                    widestPinchGapRef.current ?? smoothedGap,
+                    smoothedGap,
+                  );
+                  previousPinchGapRef.current = smoothedGap;
+                  if (smoothedGap <= 0.58) {
+                    widestPinchGapRef.current = smoothedGap;
+                  }
                   handGestureActive = true;
                   updateStatus(
-                    "Pinch together to zoom out, spread to zoom in; open palm to pan.",
+                    "Spread to zoom in. After a full spread, pinch to zoom out; partial closing resets without zooming out.",
                   );
                 } else {
                   previousPinchGapRef.current = null;
+                  widestPinchGapRef.current = null;
+                  smoothedPinchGapRef.current = null;
                   pinchActiveRef.current = false;
                 }
               }
             } else if (!hand || !layerPanelGesture) {
               previousPalmRef.current = null;
               previousPinchGapRef.current = null;
+              widestPinchGapRef.current = null;
+              smoothedPinchGapRef.current = null;
               pinchActiveRef.current = false;
             }
 
-            if (!face) {
-              gazeBaselineRef.current = null;
-              if (!handGestureActive) {
-                updateStatus("No face detected. Show your face for eye controls.");
-              }
-              return;
+            if (!hand) {
+              updateStatus("Show your hand for camera controls.");
+            } else if (!handGestureActive) {
+              updateStatus("Open palm to pan; pinch and spread to zoom.");
             }
-
-            const gaze = getGaze(face);
-            if (!gaze) return;
-            if (!gazeBaselineRef.current) {
-              gazeBaselineRef.current = gaze;
-              if (!handGestureActive) {
-                updateStatus("Eyes centered. Look left/right to pan, up/down to zoom.");
-              }
-              return;
-            }
-
-            if (handGestureActive) {
-              gazeBaselineRef.current = gaze;
-              return;
-            }
-
-            const gazeDeltaX = gaze.x - gazeBaselineRef.current.x;
-            const gazeDeltaY = gaze.y - gazeBaselineRef.current.y;
-            const center = view.getCenter();
-            const currentResolution = view.getResolution();
-            if (center && currentResolution && elapsedSeconds > 0) {
-              const horizontalStrength = Math.max(
-                -1,
-                Math.min(1, (gazeDeltaX - Math.sign(gazeDeltaX) * 0.12) / 0.2),
-              );
-              if (Math.abs(gazeDeltaX) > 0.12) {
-                const pixelsPerSecond = horizontalStrength * 220;
-                view.setCenter([
-                  center[0] + pixelsPerSecond * currentResolution * elapsedSeconds,
-                  center[1],
-                ]);
-              }
-
-              if (Math.abs(gazeDeltaY) > 0.12) {
-                const verticalStrength = Math.max(
-                  -1,
-                  Math.min(1, (gazeDeltaY - Math.sign(gazeDeltaY) * 0.12) / 0.2),
-                );
-                view.setZoom(
-                  clampZoom(
-                    view,
-                    view.getZoom() - verticalStrength * 2 * elapsedSeconds,
-                  ),
-                );
-              }
-            }
-
-            updateStatus(
-              "Gaze: look left/right to pan, up to zoom in, down to zoom out.",
-            );
           } catch (processingError) {
             cancelAnimationFrame(animationId);
             stream?.getTracks().forEach((track) => track.stop());
@@ -491,14 +450,14 @@ export default function MapGestureControls({ onVoiceCommand }) {
     const nextEnabled = !controlsEnabled;
     controlsEnabledRef.current = nextEnabled;
     setControlsEnabled(nextEnabled);
-    setStatus(nextEnabled ? "Camera controls active." : "Camera controls paused.");
+    setStatus(nextEnabled ? "Hand controls active." : "Hand controls paused.");
   };
 
   return (
     <aside
       ref={panelRef}
       className="map-gesture-panel"
-      aria-label="Camera map controls"
+      aria-label="Hand gesture map controls"
       style={
         panelPosition
           ? {
@@ -511,7 +470,19 @@ export default function MapGestureControls({ onVoiceCommand }) {
       }
     >
       <header className="map-gesture-panel-header">
-        <strong>Hands + eyes map control</strong>
+        <div className="map-gesture-heading">
+          <span className="map-gesture-heading-icon" aria-hidden="true">
+            <LuHand />
+          </span>
+          <div>
+            <strong>Hand gestures</strong>
+            <small>Map controls</small>
+          </div>
+        </div>
+        <span className={`map-gesture-enabled${controlsEnabled ? " is-active" : ""}`}>
+          <span aria-hidden="true" />
+          {controlsEnabled ? "Active" : "Paused"}
+        </span>
         <button
           className="map-gesture-drag-handle"
           type="button"
@@ -524,33 +495,80 @@ export default function MapGestureControls({ onVoiceCommand }) {
           onPointerCancel={handleDragEnd}
           onKeyDown={handleDragKeys}
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="5" cy="3" r="1" />
-            <circle cx="11" cy="3" r="1" />
-            <circle cx="5" cy="8" r="1" />
-            <circle cx="11" cy="8" r="1" />
-            <circle cx="5" cy="13" r="1" />
-            <circle cx="11" cy="13" r="1" />
-          </svg>
+          <LuGrip aria-hidden="true" />
         </button>
       </header>
-      <div className="map-gesture-preview">
-        <video ref={videoRef} autoPlay muted playsInline />
-        <canvas ref={canvasRef} aria-hidden="true" />
+      <div className="map-gesture-main">
+        <div
+          className="map-gesture-preview"
+          role="group"
+          aria-label="Live hand-tracking camera preview"
+        >
+          <span className="map-gesture-preview-label">
+            <span aria-hidden="true" />
+            Live camera
+          </span>
+          <video ref={videoRef} autoPlay muted playsInline />
+          <canvas ref={canvasRef} aria-hidden="true" />
+          <span className="map-gesture-preview-caption">Hand tracking</span>
+        </div>
+        <div className="map-gesture-guide">
+          <div className="map-gesture-tip">
+            <span className="map-gesture-tip-icon" aria-hidden="true">
+              <LuMove />
+            </span>
+            <span>
+              <strong>Pan map</strong>
+              <small>Open your palm and move your hand.</small>
+            </span>
+          </div>
+          <div className="map-gesture-tip">
+            <span className="map-gesture-tip-icon" aria-hidden="true">
+              <LuZoomIn />
+            </span>
+            <span>
+              <strong>Zoom map</strong>
+              <small>Spread to zoom in; fully spread, then pinch to zoom out.</small>
+            </span>
+          </div>
+          <div className="map-gesture-tip">
+            <span className="map-gesture-tip-icon" aria-hidden="true">
+              <LuLayers />
+            </span>
+            <span>
+              <strong>Map layers</strong>
+              <small>Hold 2 fingers for layers; 1 finger for Feature Layer.</small>
+            </span>
+          </div>
+        </div>
       </div>
-      <div className="map-gesture-details">
-        <p role="status" aria-live="polite">
-          {status}
-        </p>
-        <small>
-          2 fingers (0.6s): open layers · 1 finger (0.6s): enable Feature Layer.
-        </small>
-        <small>Palm pans · Pinch/spread zooms · Gaze moves the map.</small>
-        <VoiceMapCommands onCommand={onVoiceCommand} />
-        <button type="button" onClick={toggleControls}>
-          {controlsEnabled ? "Pause controls" : "Resume controls"}
-        </button>
-      </div>
+      <footer className="map-gesture-footer">
+        <div className="map-gesture-status">
+          <span
+            className={`map-gesture-status-icon${controlsEnabled ? " is-active" : ""}`}
+            aria-hidden="true"
+          />
+          <p role="status" aria-live="polite">
+            {status}
+          </p>
+        </div>
+        <div className="map-gesture-actions">
+          <VoiceMapCommands onCommand={onVoiceCommand} />
+          <button
+            className="map-gesture-toggle"
+            type="button"
+            aria-pressed={!controlsEnabled}
+            onClick={toggleControls}
+          >
+            {controlsEnabled ? (
+              <LuPause aria-hidden="true" />
+            ) : (
+              <LuPlay aria-hidden="true" />
+            )}
+            {controlsEnabled ? "Pause" : "Resume"}
+          </button>
+        </div>
+      </footer>
     </aside>
   );
 }
