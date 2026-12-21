@@ -13,25 +13,38 @@ import "./FaceCamera.css";
 
 const headPosePrompts = {
   center: "Face forward and hold still to begin.",
-  "first-side": "Turn your head slightly to either side.",
+  up: "Tilt your head up slightly and hold.",
+  "first-side": "Turn your head slightly to either side and hold.",
   "opposite-side": "Great. Now turn your head to the other side.",
+  down: "Tilt your head down slightly and hold.",
   "return-center": "Face forward again and hold still.",
   complete: "Movement check complete. You can capture now.",
 };
 
 const headPoseStepNumbers = {
   center: 1,
-  "first-side": 2,
-  "opposite-side": 3,
-  "return-center": 4,
+  up: 2,
+  "first-side": 3,
+  "opposite-side": 4,
+  down: 5,
+  "return-center": 6,
 };
+
+const headPoseGuideSteps = [
+  { step: "center", icon: "◎", label: "Face forward" },
+  { step: "up", icon: "↑", label: "Look up" },
+  { step: "first-side", icon: "↔", label: "Turn to a side" },
+  { step: "opposite-side", icon: "↔", label: "Turn to the other side" },
+  { step: "down", icon: "↓", label: "Look down" },
+  { step: "return-center", icon: "◎", label: "Face forward" },
+];
 
 const surveyGuideSteps = [
   {
     title: "Verify identity",
     marker: "NOW",
     description:
-      "Center your face, turn slightly to each side, then face forward again. Capture unlocks when the movement check is complete. Demo mode still simulates the surveyor identity.",
+      "Face forward, look up, turn slightly to each side, look down, then face forward again. Capture unlocks when every movement is complete. Demo mode still simulates the surveyor identity.",
   },
   {
     title: "Explore map",
@@ -55,8 +68,49 @@ export default function FaceCamera({ onVerified, onBack }) {
   const [isVerifying, setIsVerifying] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [poseStep, setPoseStep] = useState("center");
+  const [isMovementStarted, setIsMovementStarted] = useState(false);
+  const [guideDemoStep, setGuideDemoStep] = useState(0);
+  const [isGuideDemoComplete, setIsGuideDemoComplete] = useState(false);
   const [openGuideStep, setOpenGuideStep] = useState(0);
   const poseChallengeRef = useRef(createFacePoseChallenge());
+  const movementStartedRef = useRef(false);
+  const activePoseIndex = headPoseGuideSteps.findIndex(
+    (step) => step.step === poseStep,
+  );
+  const completedPoseCount =
+    poseStep === "complete" ? headPoseGuideSteps.length : activePoseIndex;
+  const guideDemoPose = headPoseGuideSteps[guideDemoStep];
+  const guideIllustrationPose = isMovementStarted
+    ? poseStep === "complete"
+      ? "center"
+      : poseStep
+    : isGuideDemoComplete
+      ? "center"
+      : guideDemoPose.step;
+  const guideProgressIndex = isMovementStarted
+    ? activePoseIndex
+    : isGuideDemoComplete
+      ? -1
+      : guideDemoStep;
+  const guideProgressCount = isMovementStarted
+    ? completedPoseCount
+    : isGuideDemoComplete
+      ? 0
+      : guideDemoStep;
+
+  useEffect(() => {
+    if (isGuideDemoComplete) return undefined;
+
+    const timeout = setTimeout(() => {
+      if (guideDemoStep === headPoseGuideSteps.length - 1) {
+        setIsGuideDemoComplete(true);
+      } else {
+        setGuideDemoStep((step) => step + 1);
+      }
+    }, 900);
+
+    return () => clearTimeout(timeout);
+  }, [guideDemoStep, isGuideDemoComplete]);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,16 +157,18 @@ export default function FaceCamera({ onVerified, onBack }) {
             const timestamp = performance.now();
             const result = faceLandmarker.detectForVideo(currentVideo, timestamp);
             const landmarks = result.faceLandmarks[0];
-            const nextPoseChallenge = advanceFacePoseChallenge(
-              poseChallengeRef.current,
-              landmarks ? classifyHeadDirection(landmarks) : null,
-              timestamp,
-            );
-            if (nextPoseChallenge !== poseChallengeRef.current) {
-              const stepChanged =
-                nextPoseChallenge.step !== poseChallengeRef.current.step;
-              poseChallengeRef.current = nextPoseChallenge;
-              if (stepChanged) setPoseStep(nextPoseChallenge.step);
+            if (movementStartedRef.current) {
+              const nextPoseChallenge = advanceFacePoseChallenge(
+                poseChallengeRef.current,
+                landmarks ? classifyHeadDirection(landmarks) : null,
+                timestamp,
+              );
+              if (nextPoseChallenge !== poseChallengeRef.current) {
+                const stepChanged =
+                  nextPoseChallenge.step !== poseChallengeRef.current.step;
+                poseChallengeRef.current = nextPoseChallenge;
+                if (stepChanged) setPoseStep(nextPoseChallenge.step);
+              }
             }
             const context = canvas.getContext("2d");
 
@@ -163,6 +219,11 @@ export default function FaceCamera({ onVerified, onBack }) {
       if (videoRef.current) videoRef.current.srcObject = null;
     };
   }, []);
+
+  const startMovementCheck = () => {
+    movementStartedRef.current = true;
+    setIsMovementStarted(true);
+  };
 
   const captureAndVerify = async () => {
     const video = videoRef.current;
@@ -264,9 +325,28 @@ export default function FaceCamera({ onVerified, onBack }) {
             boundary.
           </p>
 
-          <div className="face-guide-illustration" aria-hidden="true">
+          <div
+            className="face-guide-illustration"
+            data-pose={guideIllustrationPose}
+            aria-hidden="true"
+          >
             <span className="face-guide-orbit face-guide-orbit-one" />
             <span className="face-guide-orbit face-guide-orbit-two" />
+            <span className="face-guide-motion-arrow">
+              {isMovementStarted
+                ? poseStep === "complete"
+                  ? "✓"
+                  : headPosePrompts[poseStep]?.includes("up")
+                    ? "↑"
+                    : headPosePrompts[poseStep]?.includes("down")
+                      ? "↓"
+                      : poseStep === "center" || poseStep === "return-center"
+                        ? "◎"
+                        : "↔"
+                : isGuideDemoComplete
+                  ? "✓"
+                  : guideDemoPose.icon}
+            </span>
             <svg viewBox="0 0 220 220" role="presentation">
               <path
                 className="face-guide-frame"
@@ -276,17 +356,35 @@ export default function FaceCamera({ onVerified, onBack }) {
                 className="face-guide-shoulders"
                 d="M63 185c5-29 21-43 47-43s42 14 47 43"
               />
-              <path
-                className="face-guide-face"
-                d="M110 49c-23 0-37 18-37 44v20c0 25 17 42 37 42s37-17 37-42V93c0-26-14-44-37-44Z"
-              />
-              <path
-                className="face-guide-features"
-                d="M91 100h1m36 0h1m-28 25c6 5 13 5 19 0"
-              />
+              <g className="face-guide-head">
+                <path
+                  className="face-guide-face"
+                  d="M110 49c-23 0-37 18-37 44v20c0 25 17 42 37 42s37-17 37-42V93c0-26-14-44-37-44Z"
+                />
+                <path
+                  className="face-guide-features"
+                  d="M91 100h1m36 0h1m-28 25c6 5 13 5 19 0"
+                />
+                <circle className="face-guide-center" cx="110" cy="111" r="4" />
+              </g>
               <path className="face-guide-scan" d="M77 91h66" />
-              <circle className="face-guide-center" cx="110" cy="111" r="4" />
             </svg>
+          </div>
+          <div className="face-guide-demo-caption" aria-live="polite">
+            <small>
+              {isMovementStarted
+                ? `YOUR TURN · STEP ${headPoseStepNumbers[poseStep] ?? 6} / 6`
+                : isGuideDemoComplete
+                  ? "DEMO COMPLETE"
+                  : `WATCH THE GUIDE · ${guideDemoStep + 1} / 6`}
+            </small>
+            <strong>
+              {isMovementStarted
+                ? headPosePrompts[poseStep]
+                : isGuideDemoComplete
+                  ? "Now it’s your turn"
+                  : guideDemoPose.label}
+            </strong>
           </div>
 
           <nav aria-label="How to use the survey portal">
@@ -337,8 +435,83 @@ export default function FaceCamera({ onVerified, onBack }) {
           <p className="face-login-eyebrow">GIS SURVEYOR PORTAL</p>
           <h1 id="face-login-title">Surveyor verification</h1>
           <p className="face-login-description">
-            Follow the on-screen head movement prompts to continue to your survey map.
+            Watch the guide demonstrate each movement, then follow along with the camera.
           </p>
+
+          <section
+            className="face-pose-guide"
+            aria-labelledby="face-pose-guide-title"
+          >
+            <div className="face-pose-guide-heading">
+              <div>
+                <strong id="face-pose-guide-title">Movement guide</strong>
+                <span>
+                  {isMovementStarted
+                    ? "Follow each move and hold briefly"
+                    : isGuideDemoComplete
+                      ? "Demo finished — ready when you are"
+                      : "Watch the example before you begin"}
+                </span>
+              </div>
+              <small>
+                {isMovementStarted
+                  ? poseStep === "complete"
+                    ? "ALL DONE"
+                    : `STEP ${activePoseIndex + 1} / ${headPoseGuideSteps.length}`
+                  : isGuideDemoComplete
+                    ? "YOUR TURN"
+                    : `DEMO ${guideDemoStep + 1} / ${headPoseGuideSteps.length}`}
+              </small>
+            </div>
+            <div
+              className="face-pose-guide-progress"
+              role="progressbar"
+              aria-label={
+                isMovementStarted
+                  ? "Head movement progress"
+                  : "Movement demo progress"
+              }
+              aria-valuemin={0}
+              aria-valuemax={headPoseGuideSteps.length}
+              aria-valuenow={guideProgressCount}
+            >
+              <span
+                style={{
+                  width: `${(guideProgressCount / headPoseGuideSteps.length) * 100}%`,
+                }}
+              />
+            </div>
+            <ol className="face-pose-guide-steps">
+              {headPoseGuideSteps.map((step, index) => {
+                const isCurrent = isMovementStarted
+                  ? poseStep === step.step
+                  : !isGuideDemoComplete && index === guideDemoStep;
+                const isComplete =
+                  isMovementStarted &&
+                  (poseStep === "complete" || index < activePoseIndex);
+
+                return (
+                  <li
+                    className={[
+                      "face-pose-guide-step",
+                      isCurrent ? "is-current" : "",
+                      isCurrent && !isMovementStarted ? "is-demo" : "",
+                      isComplete ? "is-complete" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    key={step.step}
+                    aria-current={isCurrent ? "step" : undefined}
+                  >
+                    <span className="face-pose-guide-icon" aria-hidden="true">
+                      {isComplete ? "✓" : step.icon}
+                    </span>
+                    <span>{step.label}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
 
           <div className={`face-camera-frame${faceDetected ? " is-detected" : ""}`}>
             <video ref={videoRef} autoPlay muted playsInline />
@@ -358,31 +531,29 @@ export default function FaceCamera({ onVerified, onBack }) {
             )}
             {faceDetected && <span className="face-camera-scan" aria-hidden="true" />}
             {faceDetected && poseStep !== "complete" && (
+              isMovementStarted && (
               <span className="face-pose-prompt">
-                <strong>STEP {headPoseStepNumbers[poseStep]} / 4</strong>
+                <strong>
+                  STEP {headPoseStepNumbers[poseStep]} / {headPoseGuideSteps.length}
+                </strong>
                 {headPosePrompts[poseStep]}
               </span>
+              )
             )}
-            {faceDetected && poseStep === "complete" && (
+            {isMovementStarted && faceDetected && poseStep === "complete" && (
               <span className="face-pose-complete">
                 <span aria-hidden="true">✓</span> Movement check complete
               </span>
             )}
-            {faceDetected && poseStep !== "complete" && (
-              <span className="face-pose-prompt">
-                <strong>STEP {headPoseStepNumbers[poseStep]} / 4</strong>
-                {headPosePrompts[poseStep]}
+            {!isMovementStarted && !error && (
+              <span className="face-camera-hint">
+                {isGuideDemoComplete ? "Your turn is next" : "Watch the movement guide"}
               </span>
             )}
-            {faceDetected && poseStep === "complete" && (
-              <span className="face-pose-complete">
-                <span aria-hidden="true">✓</span> Movement check complete
-              </span>
-            )}
-            {!faceDetected && !error && (
+            {isMovementStarted && !faceDetected && !error && (
               <span className="face-camera-hint">Looking for a face...</span>
             )}
-            {faceDetected && !error && (
+            {isMovementStarted && faceDetected && !error && (
               <span className="face-camera-detected">
                 <span aria-hidden="true">✓</span> Face detected
               </span>
@@ -392,24 +563,39 @@ export default function FaceCamera({ onVerified, onBack }) {
           <p className="face-detection-status" role="status" aria-live="polite">
             {error
               ? error
-              : !faceDetected
-                ? "Allow camera access and face the camera."
-                : poseStep === "complete"
-                  ? "Movement check complete. Capture to continue."
-                  : "Follow the prompt in the camera to complete the movement check."}
+              : !isMovementStarted
+                ? isGuideDemoComplete
+                  ? "The guide is finished. Start the camera check when you’re ready."
+                  : "Watch the guide first. The movement check starts when you’re ready."
+                : !faceDetected
+                  ? "Allow camera access and face the camera."
+                  : poseStep === "complete"
+                    ? "Movement check complete. Capture to continue."
+                    : "Follow the prompt in the camera to complete the movement check."}
           </p>
 
           <button
             className="face-verify-button"
             type="button"
-            disabled={!faceDetected || poseStep !== "complete" || isVerifying}
-            onClick={captureAndVerify}
+            disabled={
+              isVerifying ||
+              (!isMovementStarted
+                ? !isGuideDemoComplete || !cameraReady
+                : !faceDetected || poseStep !== "complete")
+            }
+            onClick={isMovementStarted ? captureAndVerify : startMovementCheck}
           >
             {isVerifying
               ? "Verifying..."
-              : poseStep === "complete"
-                ? "Capture & continue"
-                : "Complete head movement check"}
+              : isMovementStarted
+                ? poseStep === "complete"
+                  ? "Capture & continue"
+                  : "Complete head movement check"
+                : isGuideDemoComplete
+                  ? cameraReady
+                    ? "Start movement check"
+                    : "Waiting for camera..."
+                  : "Guide playing..."}
           </button>
           {error && (
             <button

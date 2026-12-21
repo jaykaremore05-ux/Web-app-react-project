@@ -492,6 +492,145 @@
   margin: 0;
 }
 
+.face-pose-guide {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 13px;
+  border: 1px solid rgba(37, 155, 127, 0.19);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(89, 205, 166, 0.12), transparent 42%),
+    rgba(245, 251, 249, 0.92);
+}
+
+.face-pose-guide-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.face-pose-guide-heading > div {
+  display: grid;
+  gap: 2px;
+}
+
+.face-pose-guide-heading strong {
+  color: #23434b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.face-pose-guide-heading span {
+  color: #71858b;
+  font-size: 10px;
+}
+
+.face-pose-guide-heading small {
+  flex: 0 0 auto;
+  padding: 5px 7px;
+  border: 1px solid rgba(37, 155, 127, 0.18);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.78);
+  color: #16866d;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.6px;
+}
+
+.face-pose-guide-progress {
+  overflow: hidden;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(87, 125, 132, 0.12);
+}
+
+.face-pose-guide-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #30bf94, #198d79);
+  box-shadow: 0 0 10px rgba(48, 191, 148, 0.35);
+  transition: width 320ms ease;
+}
+
+.face-pose-guide-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.face-pose-guide-step {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 6px 7px;
+  border: 1px solid rgba(77, 117, 127, 0.12);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.69);
+  color: #74878d;
+  font-size: 9px;
+  font-weight: 550;
+  line-height: 1.25;
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.face-pose-guide-step.is-current {
+  border-color: rgba(31, 166, 128, 0.55);
+  background: linear-gradient(135deg, #e6faf1, #f1fbf9);
+  box-shadow: 0 3px 12px rgba(42, 155, 126, 0.12);
+  color: #176f5d;
+}
+
+.face-pose-guide-step.is-complete {
+  border-color: rgba(37, 155, 127, 0.16);
+  background: rgba(226, 246, 238, 0.72);
+  color: #47796d;
+}
+
+.face-pose-guide-icon {
+  display: grid;
+  flex: 0 0 23px;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 7px;
+  background: rgba(100, 129, 136, 0.09);
+  color: #72878c;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.face-pose-guide-step.is-current .face-pose-guide-icon {
+  background: #d3f3e7;
+  color: #128065;
+  animation: pose-icon-bob 1.2s ease-in-out infinite;
+}
+
+.face-pose-guide-step.is-complete .face-pose-guide-icon {
+  background: #d5f1e4;
+  color: #16866d;
+  font-size: 12px;
+}
+
+@keyframes pose-icon-bob {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
 .face-camera-frame {
   position: relative;
   overflow: hidden;
@@ -789,6 +928,10 @@
   .face-camera-frame.is-detected .face-camera-scan {
     top: 50%;
     opacity: 0.8;
+    animation: none;
+  }
+
+  .face-pose-guide-step.is-current .face-pose-guide-icon {
     animation: none;
   }
 }

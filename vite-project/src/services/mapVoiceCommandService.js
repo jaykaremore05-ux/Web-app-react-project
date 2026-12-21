@@ -76,3 +76,4 @@ export function parseMapVoiceCommand(transcript) {
 
   return { type: "unknown" };
 }
+                                                                                          
