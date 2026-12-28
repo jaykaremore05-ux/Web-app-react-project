@@ -9,15 +9,29 @@ import {
   LuZoomIn,
 } from "react-icons/lu";
 import { initializeHandLandmarker } from "../../services/mediapipeService";
-import {
-  getPinchZoomDelta,
-  smoothPinchGap,
-} from "../../services/handZoomGestureService.js";
 import { useMapStore } from "../../store/mapStore";
 import VoiceMapCommands from "../map/VoiceMapCommands.jsx";
 import "./MapGestureControls.css";
 
 const distance = (first, second) => Math.hypot(first.x - second.x, first.y - second.y);
+
+const ZOOM_IN_ENTER_RATIO = 0.82;
+const ZOOM_IN_EXIT_RATIO = 0.72;
+const ZOOM_OUT_ENTER_RATIO = 0.38;
+const ZOOM_OUT_EXIT_RATIO = 0.48;
+const ZOOM_STEP = 0.5;
+const ZOOM_INTERVAL_MS = 250;
+const ZOOM_ANIMATION_MS = 200;
+const ZOOM_RATIO_SMOOTHING = 0.35;
+const THUMB_EXTENDED_RATIO = 1.08;
+
+function isThumbExtended(landmarks) {
+  const wrist = landmarks[0];
+  return (
+    distance(wrist, landmarks[4]) >
+    distance(wrist, landmarks[3]) * THUMB_EXTENDED_RATIO
+  );
+}
 
 function isOpenPalm(landmarks) {
   const wrist = landmarks[0];
@@ -50,17 +64,44 @@ function getLayerPanelGesture(landmarks) {
   ].map(
     ([tipIndex, jointIndex]) =>
       distance(wrist, landmarks[tipIndex]) >
-      distance(wrist, landmarks[jointIndex]) * 1.12,
+      distance(wrist, landmarks[jointIndex]) * 1.3,
   );
 
   if (extended[0] && extended[1] && !extended[2] && !extended[3]) {
     return "two-finger";
   }
-  if (extended[0] && !extended[1] && !extended[2] && !extended[3]) {
+  if (
+    extended[0] &&
+    !extended[1] &&
+    !extended[2] &&
+    !extended[3] &&
+    !isThumbExtended(landmarks)
+  ) {
     return "one-finger";
   }
 
   return null;
+}
+
+function isZoomPose(landmarks) {
+  const wrist = landmarks[0];
+  return isThumbExtended(landmarks) && [
+    [12, 10],
+    [16, 14],
+    [20, 18],
+  ].every(
+    ([tipIndex, jointIndex]) =>
+      distance(wrist, landmarks[tipIndex]) <=
+      distance(wrist, landmarks[jointIndex]) * 1.3,
+  );
+}
+
+function resetZoomState(state) {
+  state.poseActive = false;
+  state.armed = false;
+  state.zoomState = "NEUTRAL";
+  state.smoothedRatio = null;
+  state.lastStepAt = 0;
 }
 
 function getPalmCenter(landmarks) {
@@ -91,9 +132,13 @@ function drawHandLandmarks(canvas, video, hands) {
   });
 }
 
-function clampZoom(view, zoom) {
-  const minZoom = view.getMinZoom() ?? 0;
-  const maxZoom = view.getMaxZoom() ?? 24;
+function clampZoom(view, zoom, map) {
+  const visibleBaseLayer = map?.getLayers().getArray().find((layer) =>
+    layer.getVisible?.() && layer.getSource?.()?.getTileGrid?.(),
+  );
+  const source = visibleBaseLayer?.getSource?.();
+  const minZoom = Math.max(view.getMinZoom() ?? 0, source?.getMinZoom?.() ?? 0);
+  const maxZoom = Math.min(view.getMaxZoom() ?? 28, source?.getMaxZoom?.() ?? 28);
   return Math.max(minZoom, Math.min(maxZoom, zoom));
 }
 
@@ -104,10 +149,13 @@ export default function MapGestureControls({ onVoiceCommand }) {
   const panelRef = useRef(null);
   const dragRef = useRef(null);
   const previousPalmRef = useRef(null);
-  const previousPinchGapRef = useRef(null);
-  const widestPinchGapRef = useRef(null);
-  const smoothedPinchGapRef = useRef(null);
-  const pinchActiveRef = useRef(false);
+  const zoomGestureRef = useRef({
+    poseActive: false,
+    armed: false,
+    zoomState: "NEUTRAL",
+    smoothedRatio: null,
+    lastStepAt: 0,
+  });
   const layerPanelGestureRef = useRef({
     gesture: null,
     startedAt: 0,
@@ -241,10 +289,7 @@ export default function MapGestureControls({ onVoiceCommand }) {
               context.clearRect(0, 0, canvas.width, canvas.height);
               updateStatus("Camera controls paused.");
               previousPalmRef.current = null;
-              previousPinchGapRef.current = null;
-              widestPinchGapRef.current = null;
-              smoothedPinchGapRef.current = null;
-              pinchActiveRef.current = false;
+              resetZoomState(zoomGestureRef.current);
               layerPanelGestureRef.current = {
                 gesture: null,
                 startedAt: 0,
@@ -274,13 +319,11 @@ export default function MapGestureControls({ onVoiceCommand }) {
               }
 
               previousPalmRef.current = null;
-              previousPinchGapRef.current = null;
-              widestPinchGapRef.current = null;
-              smoothedPinchGapRef.current = null;
-              pinchActiveRef.current = false;
+              resetZoomState(zoomGestureRef.current);
               handGestureActive = true;
 
-              if (timestamp - gestureState.startedAt >= 600) {
+              const holdDuration = layerPanelGesture === "two-finger" ? 600 : 1000;
+              if (timestamp - gestureState.startedAt >= holdDuration) {
                 if (!gestureState.triggered) {
                   gestureState.triggered = true;
                   if (layerPanelGesture === "two-finger") {
@@ -337,78 +380,87 @@ export default function MapGestureControls({ onVoiceCommand }) {
                   }
                 }
                 previousPalmRef.current = palmCenter;
-                previousPinchGapRef.current = null;
-                widestPinchGapRef.current = null;
-                smoothedPinchGapRef.current = null;
-                pinchActiveRef.current = false;
+                resetZoomState(zoomGestureRef.current);
                 handGestureActive = true;
                 updateStatus("Open palm: move your hand to pan the map.");
               } else {
                 previousPalmRef.current = null;
-                const palmSize = distance(hand[0], hand[9]);
-                const pinchGap =
-                  palmSize === 0 ? Infinity : distance(hand[4], hand[8]) / palmSize;
+                const zoomGesture = zoomGestureRef.current;
+                if (isZoomPose(hand)) {
+                  const palmSize = distance(hand[0], hand[9]);
+                  const ratio = palmSize === 0
+                    ? null
+                    : distance(hand[4], hand[8]) / palmSize;
 
-                if (pinchActiveRef.current || pinchGap < 0.58) {
-                  if (!pinchActiveRef.current) {
-                    pinchActiveRef.current = true;
-                    smoothedPinchGapRef.current = pinchGap;
-                    previousPinchGapRef.current = pinchGap;
-                    widestPinchGapRef.current = pinchGap;
+                  if (!zoomGesture.poseActive) {
+                    resetZoomState(zoomGesture);
+                    zoomGesture.poseActive = true;
                   }
 
-                  const smoothedGap = smoothPinchGap(
-                    smoothedPinchGapRef.current,
-                    pinchGap,
-                  );
-                  smoothedPinchGapRef.current = smoothedGap;
+                  if (ratio !== null) {
+                    zoomGesture.smoothedRatio =
+                      zoomGesture.smoothedRatio === null
+                        ? ratio
+                        : zoomGesture.smoothedRatio +
+                          (ratio - zoomGesture.smoothedRatio) * ZOOM_RATIO_SMOOTHING;
 
-                  if (previousPinchGapRef.current !== null) {
-                    const widestGap = Math.max(
-                      widestPinchGapRef.current ?? smoothedGap,
-                      smoothedGap,
-                    );
-                    const zoomDelta = getPinchZoomDelta(
-                      previousPinchGapRef.current,
-                      smoothedGap,
-                      widestGap,
-                    );
-                    if (Math.abs(zoomDelta) > 0.005) {
-                      view.setZoom(clampZoom(view, view.getZoom() + zoomDelta));
+                    const smoothedRatio = zoomGesture.smoothedRatio;
+                    if (zoomGesture.zoomState === "ZOOM_IN") {
+                      if (smoothedRatio <= ZOOM_IN_EXIT_RATIO) {
+                        zoomGesture.zoomState = "NEUTRAL";
+                      }
+                    } else if (zoomGesture.zoomState === "ZOOM_OUT") {
+                      if (smoothedRatio >= ZOOM_OUT_EXIT_RATIO) {
+                        zoomGesture.zoomState = "NEUTRAL";
+                      }
+                    } else if (smoothedRatio >= ZOOM_IN_ENTER_RATIO) {
+                      zoomGesture.zoomState = "ZOOM_IN";
+                    } else if (smoothedRatio <= ZOOM_OUT_ENTER_RATIO) {
+                      zoomGesture.zoomState = "ZOOM_OUT";
+                    } else {
+                      zoomGesture.armed = true;
                     }
-                  }
 
-                  widestPinchGapRef.current = Math.max(
-                    widestPinchGapRef.current ?? smoothedGap,
-                    smoothedGap,
-                  );
-                  previousPinchGapRef.current = smoothedGap;
-                  if (smoothedGap <= 0.58) {
-                    widestPinchGapRef.current = smoothedGap;
+                    if (
+                      zoomGesture.armed &&
+                      zoomGesture.zoomState !== "NEUTRAL" &&
+                      timestamp - zoomGesture.lastStepAt >= ZOOM_INTERVAL_MS
+                    ) {
+                      const direction = zoomGesture.zoomState === "ZOOM_IN" ? 1 : -1;
+                      const targetZoom = clampZoom(
+                        view,
+                        view.getZoom() + direction * ZOOM_STEP,
+                        map,
+                      );
+                      if (targetZoom !== view.getZoom()) {
+                        view.animate({ zoom: targetZoom, duration: ZOOM_ANIMATION_MS });
+                      }
+                      zoomGesture.lastStepAt = timestamp;
+                    }
                   }
                   handGestureActive = true;
                   updateStatus(
-                    "Spread to zoom in. After a full spread, pinch to zoom out; partial closing resets without zooming out.",
+                    !zoomGesture.armed
+                      ? "Hold the zoom pose at neutral once to arm zoom."
+                      : zoomGesture.zoomState === "ZOOM_IN"
+                        ? "ZOOM_IN: spread and hold to zoom in."
+                        : zoomGesture.zoomState === "ZOOM_OUT"
+                          ? "ZOOM_OUT: pinch and hold to zoom out."
+                          : "NEUTRAL: spread and hold to zoom in, pinch and hold to zoom out.",
                   );
                 } else {
-                  previousPinchGapRef.current = null;
-                  widestPinchGapRef.current = null;
-                  smoothedPinchGapRef.current = null;
-                  pinchActiveRef.current = false;
+                  resetZoomState(zoomGesture);
                 }
               }
             } else if (!hand || !layerPanelGesture) {
               previousPalmRef.current = null;
-              previousPinchGapRef.current = null;
-              widestPinchGapRef.current = null;
-              smoothedPinchGapRef.current = null;
-              pinchActiveRef.current = false;
+              resetZoomState(zoomGestureRef.current);
             }
 
             if (!hand) {
               updateStatus("Show your hand for camera controls.");
             } else if (!handGestureActive) {
-              updateStatus("Open palm to pan; pinch and spread to zoom.");
+              updateStatus("Open palm to pan; spread and hold to zoom in, pinch and hold to zoom out.");
             }
           } catch (processingError) {
             cancelAnimationFrame(animationId);
@@ -528,7 +580,7 @@ export default function MapGestureControls({ onVoiceCommand }) {
             </span>
             <span>
               <strong>Zoom map</strong>
-              <small>Spread to zoom in; fully spread, then pinch to zoom out.</small>
+              <small>Spread and hold to zoom in, pinch and hold to zoom out.</small>
             </span>
           </div>
           <div className="map-gesture-tip">

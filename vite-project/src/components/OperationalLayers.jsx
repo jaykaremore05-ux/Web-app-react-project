@@ -1,6 +1,6 @@
 import { useMapStore } from "../store/mapStore.js";
 
-const OperationalLayers = ({ serviceLoading, serviceError }) => {
+const OperationalLayers = ({ serviceLoading, serviceError, geologyLayerError }) => {
   const isExpanded = useMapStore((state) => state.operationalLayersOpen);
   const setOperationalLayersOpen = useMapStore(
     (state) => state.setOperationalLayersOpen,
@@ -8,6 +8,8 @@ const OperationalLayers = ({ serviceLoading, serviceError }) => {
   const showFeatureLayer = useMapStore((state) => state.showFeatureLayer);
   const setShowFeatureLayer = useMapStore((state) => state.setShowFeatureLayer);
   const featureLayerAvailable = useMapStore((state) => state.featureLayerAvailable);
+  const showGeologyLayer = useMapStore((state) => state.showGeologyLayer);
+  const setShowGeologyLayer = useMapStore((state) => state.setShowGeologyLayer);
 
   return (
     <section

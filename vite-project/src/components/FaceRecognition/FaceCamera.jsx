@@ -50,7 +50,7 @@ const surveyGuideSteps = [
     title: "Explore map",
     marker: "NEXT",
     description:
-      "Search for a place, zoom or pan, and inspect features. With camera gestures, hold two fingers to open Operational Layers, then one finger to enable Feature Layer. An open palm pans; pinch or spread zooms.",
+      "Search for a place, zoom or pan, and inspect features. With camera gestures, hold two fingers to open Operational Layers, then one finger to enable Feature Layer. An open palm pans; spread and hold to zoom in, pinch and hold to zoom out.",
   },
   {
     title: "Draw survey area",

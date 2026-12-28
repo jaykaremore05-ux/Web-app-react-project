@@ -4,10 +4,13 @@ import DrawPolygon from "./features/drawing/DrawPolygon.jsx";
 import MapGestureControls from "./components/FaceRecognition/MapGestureControls";
 import EarthIntro from "./components/EarthIntro.jsx";
 import FaceCamera from "./components/FaceRecognition/FaceCamera.jsx";
+import { demoEmployee } from "./services/mockFaceVerificationService.js";
+
+const ENABLE_LOGIN_FLOW = true;
 
 function App() {
-  const [stage, setStage] = useState("intro");
-  const [employee, setEmployee] = useState(null);
+  const [stage, setStage] = useState(ENABLE_LOGIN_FLOW ? "intro" : "map");
+  const [employee, setEmployee] = useState(demoEmployee);
   const voiceCommandHandlerRef = useRef(null);
 
   const registerVoiceCommandHandler = useCallback((handler) => {

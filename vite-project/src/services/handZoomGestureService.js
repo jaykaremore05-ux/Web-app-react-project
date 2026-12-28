@@ -1,12 +1,11 @@
-const FULL_SPREAD_THRESHOLD = 1.05;
-const PINCH_ZOOM_SENSITIVITY = 6;
+const PINCH_ZOOM_SENSITIVITY = 4;
 const PINCH_GAP_SMOOTHING = 0.75;
+const PINCH_GAP_DEADZONE = 0.008;
 
-export function getPinchZoomDelta(previousGap, currentGap, widestGap) {
+export function getPinchZoomDelta(previousGap, currentGap) {
   const gapDelta = currentGap - previousGap;
-  const zoomDelta =
-    widestGap >= FULL_SPREAD_THRESHOLD ? gapDelta : Math.max(0, gapDelta);
-  return zoomDelta * PINCH_ZOOM_SENSITIVITY;
+  if (Math.abs(gapDelta) < PINCH_GAP_DEADZONE) return 0;
+  return gapDelta * PINCH_ZOOM_SENSITIVITY;
 }
 
 export function smoothPinchGap(previousGap, currentGap) {
