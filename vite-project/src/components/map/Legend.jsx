@@ -4,8 +4,8 @@ function Legend() {
       aria-label="Map legend"
       style={{
         position: "absolute",
-        right: 16,
-        bottom: 16,
+        right: 60,
+        bottom: 24,
         zIndex: 1000,
         display: "grid",
         gap: 6,

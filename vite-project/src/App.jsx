@@ -43,17 +43,14 @@ function App() {
 
   return (
     <div className="verified-gis-app">
-      <header className="gis-session-bar">
-        <div>
-          <strong>GIS Surveyor Portal</strong>
-          <span>
-            {employee.name} | {employee.employee_code} | Survey session
-          </span>
-        </div>
-      </header>
-      <OpenLayersMap onVoiceCommandReady={registerVoiceCommandHandler} />
-      <DrawPolygon />
-      <MapGestureControls onVoiceCommand={handleVoiceCommand} />
+      <OpenLayersMap
+        onVoiceCommandReady={registerVoiceCommandHandler}
+        employee={employee}
+        onEndSession={() => setStage("intro")}
+      >
+        <DrawPolygon />
+        <MapGestureControls onVoiceCommand={handleVoiceCommand} />
+      </OpenLayersMap>
     </div>
   );
 }

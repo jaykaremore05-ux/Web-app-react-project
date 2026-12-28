@@ -16,7 +16,7 @@ const OperationalLayers = ({ serviceLoading, serviceError, geologyLayerError }) 
       aria-label="Operational layers"
       style={{
         position: "absolute",
-        top: 16,
+        top: "var(--map-control-top, 84px)",
         right: 16,
         zIndex: 1000,
         minWidth: 190,

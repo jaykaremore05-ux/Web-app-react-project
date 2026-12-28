@@ -4,10 +4,13 @@ import { searchMapLocation } from "../../services/locationSearchService.js";
 const SearchBox = ({ onSearch }) => {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
 
-  const searchLocation = async () => {
+  const searchLocation = async (event) => {
+    event.preventDefault();
     try {
       setError("");
+      setIsSearching(true);
       const location = await searchMapLocation(text);
       onSearch(location);
     } catch (searchError) {
@@ -16,44 +19,44 @@ const SearchBox = ({ onSearch }) => {
           ? searchError.message
           : "Could not search for that location.",
       );
+    } finally {
+      setIsSearching(false);
     }
   };
 
   return (
-    <div
-      style={{
-        position: "absolute",
-        top: 10,
-        left: 10,
-        zIndex: 999,
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        gap: 6,
-      }}
-    >
+    <form className="portal-search" role="search" onSubmit={searchLocation}>
+      <svg
+        className="portal-search-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+      >
+        <circle cx="10.8" cy="10.8" r="6.3" />
+        <path d="m15.4 15.4 4.2 4.2" />
+      </svg>
       <input
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(event) => setText(event.target.value)}
         placeholder="Search location"
         aria-label="Search a map location"
-        onKeyDown={(event) => {
-          if (event.key === "Enter") searchLocation();
-        }}
+        autoComplete="off"
       />
-
-      <button type="button" onClick={searchLocation}>
-        Search
+      <button type="submit" disabled={isSearching} aria-label="Search location">
+        {isSearching ? (
+          <span aria-hidden="true">…</span>
+        ) : (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        )}
       </button>
       {error && (
-        <span
-          role="alert"
-          style={{ flexBasis: "100%", color: "#b42318", fontSize: 12 }}
-        >
+        <span className="portal-search-error" role="alert">
           {error}
         </span>
       )}
-    </div>
+    </form>
   );
 };
 

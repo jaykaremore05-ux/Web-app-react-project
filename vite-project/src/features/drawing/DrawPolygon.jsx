@@ -60,7 +60,7 @@ function DrawPolygon() {
     <div
       style={{
         position: "fixed",
-        top: 69,
+        top: "var(--map-draw-top, 136px)",
         left: 16,
         zIndex: 1000,
         display: "grid",

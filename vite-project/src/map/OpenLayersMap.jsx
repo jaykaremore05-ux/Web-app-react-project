@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { unByKey } from "ol/Observable";
-import SearchBox from "../components/map/SearchBox.jsx";
 import Legend from "../components/map/Legend.jsx";
 import OperationalLayers from "../components/OperationalLayers.jsx";
+import MapHeader from "../components/MapHeader.jsx";
 
 import { osmLayer, satelliteLayer } from "./layers/baseLayers.js";
 import markerLayer from "./layers/markerLayer.js";
@@ -18,7 +18,9 @@ import Overlay from "ol/Overlay";
 
 import Map from "ol/Map";
 import View from "ol/View";
-import { fromLonLat } from "ol/proj";
+import ScaleLine from "ol/control/ScaleLine.js";
+import { defaults as defaultControls } from "ol/control/defaults.js";
+import { fromLonLat, toLonLat } from "ol/proj";
 
 import "ol/ol.css";
 import "./styles/map.css";
@@ -34,7 +36,10 @@ const fitFeatureLayer = (mapInstance, layer) => {
   });
 };
 
-const OpenLayersMap = ({ onVoiceCommandReady }) => {
+const DEFAULT_MAP_CENTER = [82.80761, 25.44695];
+
+const OpenLayersMap = ({ onVoiceCommandReady, employee, onEndSession, children }) => {
+  const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const popupRef = useRef(null);
   const popupTitleRef = useRef(null);
@@ -54,6 +59,9 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
   const [featureLayerLoading, setFeatureLayerLoading] = useState(false);
   const [featureLayerError, setFeatureLayerError] = useState(null);
   const [geologyLayerError, setGeologyLayerError] = useState(null);
+  const [mapCoordinate, setMapCoordinate] = useState(DEFAULT_MAP_CENTER);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState("");
 
   const closePopup = useCallback(() => {
     popupOverlayRef.current?.setPosition(undefined);
@@ -98,9 +106,18 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
 
       layers: [osmLayer, satelliteLayer, geologyLayer, markerLayer],
 
+      controls: defaultControls({ zoom: false }).extend([
+        new ScaleLine({
+          units: "metric",
+          bar: true,
+          text: true,
+          minWidth: 100,
+        }),
+      ]),
+
       view: new View({
-        center: [-13184156.9368, 4089752.4406],
-        zoom: 12,
+        center: fromLonLat(DEFAULT_MAP_CENTER),
+        zoom: 11,
       }),
     });
 
@@ -147,6 +164,30 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
       setMap(null);
     };
   }, [setMap, showFeatureDetails]);
+
+  useEffect(() => {
+    if (!map) return undefined;
+
+    const updateMapCoordinate = () => {
+      const center = map.getView().getCenter();
+      if (!center) return;
+      setMapCoordinate(toLonLat(center));
+    };
+
+    updateMapCoordinate();
+    const moveKey = map.on("moveend", updateMapCoordinate);
+    return () => unByKey(moveKey);
+  }, [map]);
+
+  useEffect(() => {
+    const updateFullscreenState = () => {
+      setIsFullscreen(document.fullscreenElement === mapContainerRef.current);
+    };
+
+    document.addEventListener("fullscreenchange", updateFullscreenState);
+    return () =>
+      document.removeEventListener("fullscreenchange", updateFullscreenState);
+  }, []);
 
   useEffect(() => {
     if (!map) return undefined;
@@ -361,14 +402,28 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
     return () => onVoiceCommandReady?.(null);
   }, [handleVoiceCommand, onVoiceCommandReady]);
 
+  const handleFullscreen = async () => {
+    setFullscreenError("");
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        return;
+      }
+
+      const container = mapContainerRef.current;
+      if (!container?.requestFullscreen) {
+        throw new Error("Fullscreen is not supported by this browser.");
+      }
+      await container.requestFullscreen();
+    } catch (error) {
+      setFullscreenError(
+        error instanceof Error ? error.message : "Could not change fullscreen mode.",
+      );
+    }
+  };
+
   return (
-    <div
-      style={{
-        position: "relative",
-        width: "100%",
-        height: "100vh",
-      }}
-    >
+    <div className="portal-map-root" ref={mapContainerRef}>
       <div
         ref={mapRef}
         style={{
@@ -383,13 +438,98 @@ const OpenLayersMap = ({ onVoiceCommandReady }) => {
         contentRef={popupContentRef}
         onClose={closePopup}
       />
-      <SearchBox onSearch={handleSearch} />
+      <MapHeader
+        employee={employee}
+        onSearch={handleSearch}
+        onEndSession={onEndSession}
+      />
+      <div className="portal-map-navigation" aria-label="Map navigation">
+        <button
+          type="button"
+          onClick={() => {
+            const view = map?.getView();
+            if (view) {
+              view.animate({
+                zoom: (view.getZoom() ?? 0) + 1,
+                duration: 250,
+              });
+            }
+          }}
+          disabled={!map}
+          aria-label="Zoom in"
+          title="Zoom in"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const view = map?.getView();
+            if (view) {
+              view.animate({
+                zoom: (view.getZoom() ?? 0) - 1,
+                duration: 250,
+              });
+            }
+          }}
+          disabled={!map}
+          aria-label="Zoom out"
+          title="Zoom out"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            map?.getView().animate({
+              center: fromLonLat(DEFAULT_MAP_CENTER),
+              zoom: 11,
+              duration: 350,
+            });
+          }}
+          disabled={!map}
+          aria-label="Return to Varanasi"
+          title="Return to Varanasi"
+        >
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="7.5" />
+            <circle cx="12" cy="12" r="2.5" />
+            <path d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          onClick={handleFullscreen}
+          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+        >
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            {isFullscreen ? (
+              <path d="M8 3v5H3m13-5v5h5M3 16h5v5m8 0v-5h5" />
+            ) : (
+              <path d="M3 9V3h6m6 0h6v6M21 15v6h-6m-6 0H3v-6" />
+            )}
+          </svg>
+        </button>
+      </div>
+      {fullscreenError && (
+        <div className="portal-map-error" role="alert">
+          {fullscreenError}
+        </div>
+      )}
       <OperationalLayers
         serviceLoading={featureLayerLoading}
         serviceError={featureLayerError}
         geologyLayerError={geologyLayerError}
       />
+      {children}
       <Legend />
+      <footer className="portal-map-footer">
+        <span className="portal-map-coordinate">
+          {mapCoordinate[1].toFixed(5)}° lat, {mapCoordinate[0].toFixed(5)}° lon
+        </span>
+        <span className="portal-footer-credit">Developed by Jay Karemore | 12791</span>
+      </footer>
     </div>
   );
 };
