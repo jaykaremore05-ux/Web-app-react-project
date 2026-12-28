@@ -1,12 +1,11 @@
-const HOLD_DURATION_MS = 450;
+const HOLD_DURATION_MS = 350;
 const CENTER_THRESHOLD = 0.055;
 const TURN_THRESHOLD = 0.1;
 const TILT_THRESHOLD = 0.1;
 
 export function createFacePoseChallenge() {
   return {
-    step: "center",
-    firstSide: null,
+    step: "up",
     pendingDirection: null,
     pendingSince: null,
   };
@@ -52,15 +51,13 @@ export function advanceFacePoseChallenge(challenge, direction, timestamp) {
   if (challenge.step === "complete") return challenge;
 
   const directionMatchesStep =
-    challenge.step === "center" || challenge.step === "return-center"
-      ? direction === "center"
-      : challenge.step === "up"
-        ? direction === "up"
-        : challenge.step === "first-side"
+    challenge.step === "up"
+      ? direction === "up"
+      : challenge.step === "down"
+        ? direction === "down"
+        : challenge.step === "side"
           ? direction === "left" || direction === "right"
-          : challenge.step === "opposite-side"
-            ? direction === (challenge.firstSide === "left" ? "right" : "left")
-            : direction === "down";
+          : false;
 
   if (!directionMatchesStep) {
     if (challenge.pendingDirection === null) return challenge;
@@ -82,18 +79,14 @@ export function advanceFacePoseChallenge(challenge, direction, timestamp) {
   if (timestamp - challenge.pendingSince < HOLD_DURATION_MS) return challenge;
 
   const nextStep = {
-    center: "up",
-    up: "first-side",
-    "first-side": "opposite-side",
-    "opposite-side": "down",
-    down: "return-center",
-    "return-center": "complete",
+    up: "down",
+    down: "side",
+    side: "complete",
   }[challenge.step];
 
   return {
     ...challenge,
     step: nextStep,
-    firstSide: challenge.step === "first-side" ? direction : challenge.firstSide,
     pendingDirection: null,
     pendingSince: null,
   };

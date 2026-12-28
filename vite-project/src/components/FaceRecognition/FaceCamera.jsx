@@ -12,39 +12,32 @@ import {
 import "./FaceCamera.css";
 
 const headPosePrompts = {
-  center: "Face forward and hold still to begin.",
   up: "Tilt your head up slightly and hold.",
-  "first-side": "Turn your head slightly to either side and hold.",
-  "opposite-side": "Great. Now turn your head to the other side.",
   down: "Tilt your head down slightly and hold.",
-  "return-center": "Face forward again and hold still.",
-  complete: "Movement check complete. You can capture now.",
+  side: "Turn your head slightly to either side and hold.",
+  complete: "Movement check complete.",
 };
 
 const headPoseStepNumbers = {
-  center: 1,
-  up: 2,
-  "first-side": 3,
-  "opposite-side": 4,
-  down: 5,
-  "return-center": 6,
+  up: 1,
+  down: 2,
+  side: 3,
 };
 
 const headPoseGuideSteps = [
-  { step: "center", icon: "◎", label: "Face forward" },
   { step: "up", icon: "↑", label: "Look up" },
-  { step: "first-side", icon: "↔", label: "Turn to a side" },
-  { step: "opposite-side", icon: "↔", label: "Turn to the other side" },
   { step: "down", icon: "↓", label: "Look down" },
-  { step: "return-center", icon: "◎", label: "Face forward" },
+  { step: "side", icon: "↔", label: "Turn to either side" },
 ];
+
+const DETECTION_INTERVAL_MS = 1000 / 24;
 
 const surveyGuideSteps = [
   {
     title: "Verify identity",
     marker: "NOW",
     description:
-      "Face forward, look up, turn slightly to each side, look down, then face forward again. Capture unlocks when every movement is complete. Demo mode still simulates the surveyor identity.",
+      "Look up, look down, then turn your head to either side. The demo continues as Jay after the three movements.",
   },
   {
     title: "Explore map",
@@ -67,13 +60,17 @@ export default function FaceCamera({ onVerified, onBack }) {
   const [error, setError] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
-  const [poseStep, setPoseStep] = useState("center");
+  const [faceDetectionReady, setFaceDetectionReady] = useState(false);
+  const [cameraRetry, setCameraRetry] = useState(0);
+  const [poseStep, setPoseStep] = useState("up");
   const [isMovementStarted, setIsMovementStarted] = useState(false);
   const [guideDemoStep, setGuideDemoStep] = useState(0);
   const [isGuideDemoComplete, setIsGuideDemoComplete] = useState(false);
   const [openGuideStep, setOpenGuideStep] = useState(0);
+  const [successEmployee, setSuccessEmployee] = useState(null);
   const poseChallengeRef = useRef(createFacePoseChallenge());
   const movementStartedRef = useRef(false);
+  const successContinueRef = useRef(null);
   const activePoseIndex = headPoseGuideSteps.findIndex(
     (step) => step.step === poseStep,
   );
@@ -82,20 +79,15 @@ export default function FaceCamera({ onVerified, onBack }) {
   const guideDemoPose = headPoseGuideSteps[guideDemoStep];
   const guideIllustrationPose = isMovementStarted
     ? poseStep === "complete"
-      ? "center"
+      ? "complete"
       : poseStep
     : isGuideDemoComplete
-      ? "center"
+      ? "complete"
       : guideDemoPose.step;
-  const guideProgressIndex = isMovementStarted
-    ? activePoseIndex
-    : isGuideDemoComplete
-      ? -1
-      : guideDemoStep;
   const guideProgressCount = isMovementStarted
     ? completedPoseCount
     : isGuideDemoComplete
-      ? 0
+      ? headPoseGuideSteps.length
       : guideDemoStep;
 
   useEffect(() => {
@@ -107,15 +99,29 @@ export default function FaceCamera({ onVerified, onBack }) {
       } else {
         setGuideDemoStep((step) => step + 1);
       }
-    }, 900);
+    }, 650);
 
     return () => clearTimeout(timeout);
   }, [guideDemoStep, isGuideDemoComplete]);
 
   useEffect(() => {
+    if (successEmployee) successContinueRef.current?.focus();
+  }, [successEmployee]);
+
+  useEffect(() => {
     let cancelled = false;
     let animationId;
     let stream;
+    let lastDetectionTimestamp = 0;
+
+    setError("");
+    setCameraReady(false);
+    setFaceDetectionReady(false);
+    setFaceDetected(false);
+    setIsMovementStarted(false);
+    movementStartedRef.current = false;
+    poseChallengeRef.current = createFacePoseChallenge();
+    setPoseStep("up");
 
     const setupCamera = async () => {
       try {
@@ -124,7 +130,12 @@ export default function FaceCamera({ onVerified, onBack }) {
         }
 
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user" },
+          video: {
+            facingMode: { ideal: "user" },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 24, max: 30 },
+          },
           audio: false,
         });
 
@@ -143,62 +154,82 @@ export default function FaceCamera({ onVerified, onBack }) {
 
         const faceLandmarker = await initializeMediaPipe();
         if (cancelled) return;
+        const context = canvas.getContext("2d");
+        if (!context) {
+          throw new Error("Could not initialize the face tracking preview.");
+        }
+        setFaceDetectionReady(true);
 
-        const detect = () => {
+        const detect = (frameTimestamp) => {
           if (cancelled) return;
 
           const currentVideo = videoRef.current;
-          const canvas = canvasRef.current;
           if (
             currentVideo &&
-            canvas &&
-            currentVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+            currentVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+            frameTimestamp - lastDetectionTimestamp >= DETECTION_INTERVAL_MS
           ) {
-            const timestamp = performance.now();
-            const result = faceLandmarker.detectForVideo(currentVideo, timestamp);
-            const landmarks = result.faceLandmarks[0];
-            if (movementStartedRef.current) {
-              const nextPoseChallenge = advanceFacePoseChallenge(
-                poseChallengeRef.current,
-                landmarks ? classifyHeadDirection(landmarks) : null,
-                timestamp,
+            lastDetectionTimestamp = frameTimestamp;
+            try {
+              const result = faceLandmarker.detectForVideo(
+                currentVideo,
+                frameTimestamp,
               );
-              if (nextPoseChallenge !== poseChallengeRef.current) {
-                const stepChanged =
-                  nextPoseChallenge.step !== poseChallengeRef.current.step;
-                poseChallengeRef.current = nextPoseChallenge;
-                if (stepChanged) setPoseStep(nextPoseChallenge.step);
+              const landmarks = result.faceLandmarks?.[0];
+              if (movementStartedRef.current) {
+                const nextPoseChallenge = advanceFacePoseChallenge(
+                  poseChallengeRef.current,
+                  landmarks ? classifyHeadDirection(landmarks) : null,
+                  frameTimestamp,
+                );
+                if (nextPoseChallenge !== poseChallengeRef.current) {
+                  const stepChanged =
+                    nextPoseChallenge.step !== poseChallengeRef.current.step;
+                  poseChallengeRef.current = nextPoseChallenge;
+                  if (stepChanged) setPoseStep(nextPoseChallenge.step);
+                }
               }
-            }
-            const context = canvas.getContext("2d");
 
-            if (canvas.width !== currentVideo.videoWidth) {
-              canvas.width = currentVideo.videoWidth;
-            }
-            if (canvas.height !== currentVideo.videoHeight) {
-              canvas.height = currentVideo.videoHeight;
-            }
+              const canvas = canvasRef.current;
+              if (canvas && currentVideo.videoWidth && currentVideo.videoHeight) {
+                if (canvas.width !== currentVideo.videoWidth) {
+                  canvas.width = currentVideo.videoWidth;
+                }
+                if (canvas.height !== currentVideo.videoHeight) {
+                  canvas.height = currentVideo.videoHeight;
+                }
 
-            context.clearRect(0, 0, canvas.width, canvas.height);
-            if (landmarks) {
-              context.fillStyle = "#39f5c5";
-              landmarks.forEach(({ x, y }) => {
-                context.beginPath();
-                context.arc(x * canvas.width, y * canvas.height, 2, 0, Math.PI * 2);
-                context.fill();
+                context.clearRect(0, 0, canvas.width, canvas.height);
+                if (landmarks) {
+                  context.fillStyle = "#39f5c5";
+                  landmarks.forEach(({ x, y }) => {
+                    context.beginPath();
+                    context.arc(x * canvas.width, y * canvas.height, 2, 0, Math.PI * 2);
+                    context.fill();
+                  });
+                }
+              }
+
+              setFaceDetected((previous) => {
+                const detected = Boolean(landmarks);
+                return previous === detected ? previous : detected;
               });
+            } catch (detectionError) {
+              if (!cancelled) {
+                setError(
+                  detectionError instanceof Error
+                    ? `Face detection stopped: ${detectionError.message}`
+                    : "Face detection stopped unexpectedly. Retry the camera.",
+                );
+              }
+              return;
             }
-
-            setFaceDetected((previous) => {
-              const detected = Boolean(landmarks);
-              return previous === detected ? previous : detected;
-            });
           }
 
           animationId = requestAnimationFrame(detect);
         };
 
-        detect();
+        animationId = requestAnimationFrame(detect);
       } catch (cameraError) {
         if (!cancelled) {
           setError(
@@ -218,7 +249,7 @@ export default function FaceCamera({ onVerified, onBack }) {
       stream?.getTracks().forEach((track) => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
     };
-  }, []);
+  }, [cameraRetry]);
 
   const startMovementCheck = () => {
     movementStartedRef.current = true;
@@ -241,7 +272,7 @@ export default function FaceCamera({ onVerified, onBack }) {
       const employee = await verifyDemoEmployee(
         captureCanvas.toDataURL("image/jpeg", 0.9),
       );
-      onVerified(employee);
+      setSuccessEmployee(employee);
     } catch (verificationError) {
       setError(
         verificationError instanceof Error
@@ -326,57 +357,203 @@ export default function FaceCamera({ onVerified, onBack }) {
           </p>
 
           <div
-            className="face-guide-illustration"
+            className="face-guide-video"
             data-pose={guideIllustrationPose}
-            aria-hidden="true"
+            role="img"
+            aria-label={`Surveyor officer guide: ${isMovementStarted ? headPosePrompts[poseStep] : isGuideDemoComplete ? "Guide complete" : guideDemoPose.label}`}
           >
-            <span className="face-guide-orbit face-guide-orbit-one" />
-            <span className="face-guide-orbit face-guide-orbit-two" />
-            <span className="face-guide-motion-arrow">
-              {isMovementStarted
-                ? poseStep === "complete"
-                  ? "✓"
-                  : headPosePrompts[poseStep]?.includes("up")
-                    ? "↑"
-                    : headPosePrompts[poseStep]?.includes("down")
-                      ? "↓"
-                      : poseStep === "center" || poseStep === "return-center"
-                        ? "◎"
-                        : "↔"
-                : isGuideDemoComplete
-                  ? "✓"
-                  : guideDemoPose.icon}
+            <div className="face-guide-video-heading">
+              <span>
+                <i className="face-guide-record-dot" aria-hidden="true" />
+                SURVEYOR OFFICER GUIDE
+              </span>
+              <small>
+                {isMovementStarted
+                  ? `STEP ${headPoseStepNumbers[poseStep] ?? headPoseGuideSteps.length} / ${headPoseGuideSteps.length}`
+                  : isGuideDemoComplete
+                    ? "READY"
+                    : `GUIDE ${guideDemoStep + 1} / ${headPoseGuideSteps.length}`}
+              </small>
+            </div>
+            <span className="face-guide-motion-arrow" aria-hidden="true">
+              {guideIllustrationPose === "complete"
+                ? "✓"
+                : headPoseGuideSteps.find((step) => step.step === guideIllustrationPose)
+                    ?.icon}
             </span>
-            <svg viewBox="0 0 220 220" role="presentation">
+            <svg
+              className="face-guide-officer"
+              viewBox="0 0 360 230"
+              role="presentation"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="guide-video-sky" x1="0" x2="1" y1="0" y2="1">
+                  <stop stopColor="#d7e8e4" />
+                  <stop offset="1" stopColor="#91b9b0" />
+                </linearGradient>
+                <linearGradient id="guide-vest" x1="0" x2="0.8" y1="0" y2="1">
+                  <stop stopColor="#f5d96a" />
+                  <stop offset="1" stopColor="#d8ae3f" />
+                </linearGradient>
+                <linearGradient id="guide-shirt" x1="0" x2="1" y1="0" y2="1">
+                  <stop stopColor="#294b4e" />
+                  <stop offset="1" stopColor="#172e35" />
+                </linearGradient>
+                <linearGradient id="guide-skin" x1="0" x2="1" y1="0" y2="1">
+                  <stop stopColor="#d99c72" />
+                  <stop offset="1" stopColor="#a9694f" />
+                </linearGradient>
+              </defs>
+              <rect width="360" height="230" fill="url(#guide-video-sky)" />
               <path
-                className="face-guide-frame"
-                d="M56 42h-15v29M164 42h15v29M56 178h-15v-29M164 178h15v-29"
+                d="M0 166 48 137l28 15 39-41 27 21 42-50 37 34 31-23 38 38 33-14 37 25v88H0Z"
+                fill="#809e8b"
+                opacity=".44"
+              />
+              <path d="M0 187h360v43H0Z" fill="#617a70" opacity=".35" />
+              <path d="M34 164V91h53v70m183 2V77h54v87" fill="#dbe3da" opacity=".65" />
+              <path
+                d="M44 104h33m-33 19h33m-33 19h33m203-48h34m-34 19h34m-34 19h34"
+                stroke="#90a69a"
+                strokeWidth="3"
+                opacity=".56"
               />
               <path
-                className="face-guide-shoulders"
-                d="M63 185c5-29 21-43 47-43s42 14 47 43"
+                d="M0 30h360M0 36h360"
+                stroke="#fff"
+                strokeWidth="1"
+                opacity=".28"
               />
-              <g className="face-guide-head">
+              <path
+                d="M24 28h48M286 28h48"
+                stroke="#fff"
+                strokeWidth="2"
+                opacity=".36"
+              />
+              <g className="surveyor-officer-body">
                 <path
-                  className="face-guide-face"
-                  d="M110 49c-23 0-37 18-37 44v20c0 25 17 42 37 42s37-17 37-42V93c0-26-14-44-37-44Z"
+                  d="M103 230c3-44 21-71 54-81h46c34 10 51 37 54 81Z"
+                  fill="url(#guide-shirt)"
                 />
+                <path d="m135 149 18-12h54l18 12 27 81H108Z" fill="url(#guide-vest)" />
+                <path d="m151 141 29 22 29-22 12 9-22 80h-38l-22-80Z" fill="#f3d567" />
+                <path d="m137 179 28 8-8 43h-37Zm86 0-28 8 8 43h37Z" fill="#f4f3e7" />
                 <path
-                  className="face-guide-features"
-                  d="M91 100h1m36 0h1m-28 25c6 5 13 5 19 0"
+                  d="m152 145 27 19-16 18-18-28Zm56 0-27 19 16 18 18-28Z"
+                  fill="#d4aa43"
                 />
-                <circle className="face-guide-center" cx="110" cy="111" r="4" />
+                <path d="M168 164h24v66h-24Z" fill="url(#guide-shirt)" />
+                <rect x="173" y="177" width="15" height="13" rx="2" fill="#f5f4e8" />
+                <text
+                  x="180.5"
+                  y="186.5"
+                  fill="#30484a"
+                  fontSize="5"
+                  fontWeight="700"
+                  textAnchor="middle"
+                >
+                  SURVEY
+                </text>
               </g>
-              <path className="face-guide-scan" d="M77 91h66" />
+              <g className="surveyor-officer-head">
+                <path
+                  d="M143 86c0-23 14-39 37-39s37 16 37 39v30c0 25-16 43-37 43s-37-18-37-43Z"
+                  fill="url(#guide-skin)"
+                />
+                <path
+                  d="M143 91c-8-3-11 6-7 17 2 6 6 9 10 8m71-25c8-3 11 6 7 17-2 6-6 9-10 8"
+                  fill="#bb7959"
+                />
+                <path
+                  d="M150 91c4-5 12-6 19-3m23 0c7-3 15-2 19 3"
+                  fill="none"
+                  stroke="#49352d"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+                <ellipse cx="161" cy="101" rx="3" ry="2" fill="#243338" />
+                <ellipse cx="199" cy="101" rx="3" ry="2" fill="#243338" />
+                <path
+                  d="m180 103-4 19 7 2"
+                  fill="none"
+                  stroke="#925b48"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M170 132c6 5 14 5 20 0"
+                  fill="none"
+                  stroke="#713f37"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M154 74c10-9 42-11 53 0 4 4 6 9 8 16-10-4-20-8-32-8s-23 4-36 8c1-7 3-12 7-16Z"
+                  fill="#49352d"
+                />
+                <path
+                  d="M139 73c2-20 18-33 41-33s39 13 41 33Z"
+                  fill="#f1c84f"
+                  stroke="#c69a2f"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M130 75c0-5 4-8 9-8h82c5 0 9 3 9 8v5h-100Z"
+                  fill="#e1b53e"
+                  stroke="#bd9131"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M155 51c9-7 41-7 50 0"
+                  fill="none"
+                  stroke="#fff0a5"
+                  strokeWidth="4"
+                  opacity=".9"
+                />
+                <path
+                  d="M176 44h8"
+                  stroke="#c19532"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+              </g>
+              <path
+                d="M19 54V42h17m288 0h17v12M19 177v12h17m288 0h17v-12"
+                fill="none"
+                stroke="#fff"
+                strokeWidth="2"
+                opacity=".7"
+              />
             </svg>
+            <div className="face-guide-video-footer">
+              <span className="face-guide-play" aria-hidden="true">
+                ▶
+              </span>
+              <span>
+                {isMovementStarted
+                  ? headPosePrompts[poseStep]
+                  : isGuideDemoComplete
+                    ? "Follow the officer when ready"
+                    : guideDemoPose.label}
+              </span>
+              <span className="face-guide-video-progress" aria-hidden="true">
+                <i
+                  style={{
+                    width: `${(guideProgressCount / headPoseGuideSteps.length) * 100}%`,
+                  }}
+                />
+              </span>
+            </div>
           </div>
           <div className="face-guide-demo-caption" aria-live="polite">
             <small>
               {isMovementStarted
-                ? `YOUR TURN · STEP ${headPoseStepNumbers[poseStep] ?? 6} / 6`
+                ? `YOUR TURN · STEP ${headPoseStepNumbers[poseStep] ?? headPoseGuideSteps.length} / ${headPoseGuideSteps.length}`
                 : isGuideDemoComplete
                   ? "DEMO COMPLETE"
-                  : `WATCH THE GUIDE · ${guideDemoStep + 1} / 6`}
+                  : `WATCH THE GUIDE · ${guideDemoStep + 1} / ${headPoseGuideSteps.length}`}
             </small>
             <strong>
               {isMovementStarted
@@ -435,13 +612,11 @@ export default function FaceCamera({ onVerified, onBack }) {
           <p className="face-login-eyebrow">GIS SURVEYOR PORTAL</p>
           <h1 id="face-login-title">Surveyor verification</h1>
           <p className="face-login-description">
-            Watch the guide demonstrate each movement, then follow along with the camera.
+            Watch the guide demonstrate each movement, then follow along with the
+            camera.
           </p>
 
-          <section
-            className="face-pose-guide"
-            aria-labelledby="face-pose-guide-title"
-          >
+          <section className="face-pose-guide" aria-labelledby="face-pose-guide-title">
             <div className="face-pose-guide-heading">
               <div>
                 <strong id="face-pose-guide-title">Movement guide</strong>
@@ -467,9 +642,7 @@ export default function FaceCamera({ onVerified, onBack }) {
               className="face-pose-guide-progress"
               role="progressbar"
               aria-label={
-                isMovementStarted
-                  ? "Head movement progress"
-                  : "Movement demo progress"
+                isMovementStarted ? "Head movement progress" : "Movement demo progress"
               }
               aria-valuemin={0}
               aria-valuemax={headPoseGuideSteps.length}
@@ -530,15 +703,13 @@ export default function FaceCamera({ onVerified, onBack }) {
               </div>
             )}
             {faceDetected && <span className="face-camera-scan" aria-hidden="true" />}
-            {faceDetected && poseStep !== "complete" && (
-              isMovementStarted && (
+            {faceDetected && poseStep !== "complete" && isMovementStarted && (
               <span className="face-pose-prompt">
                 <strong>
                   STEP {headPoseStepNumbers[poseStep]} / {headPoseGuideSteps.length}
                 </strong>
                 {headPosePrompts[poseStep]}
               </span>
-              )
             )}
             {isMovementStarted && faceDetected && poseStep === "complete" && (
               <span className="face-pose-complete">
@@ -567,11 +738,15 @@ export default function FaceCamera({ onVerified, onBack }) {
                 ? isGuideDemoComplete
                   ? "The guide is finished. Start the camera check when you’re ready."
                   : "Watch the guide first. The movement check starts when you’re ready."
-                : !faceDetected
-                  ? "Allow camera access and face the camera."
-                  : poseStep === "complete"
-                    ? "Movement check complete. Capture to continue."
-                    : "Follow the prompt in the camera to complete the movement check."}
+                : !cameraReady
+                  ? "Starting camera..."
+                  : !faceDetectionReady
+                    ? "Loading face detection..."
+                    : !faceDetected
+                      ? "Face the camera and keep your face centered."
+                      : poseStep === "complete"
+                        ? "Movement check complete. Capture to continue."
+                        : "Follow the prompt in the camera to complete the movement check."}
           </p>
 
           <button
@@ -580,7 +755,7 @@ export default function FaceCamera({ onVerified, onBack }) {
             disabled={
               isVerifying ||
               (!isMovementStarted
-                ? !isGuideDemoComplete || !cameraReady
+                ? !isGuideDemoComplete || !cameraReady || !faceDetectionReady
                 : !faceDetected || poseStep !== "complete")
             }
             onClick={isMovementStarted ? captureAndVerify : startMovementCheck}
@@ -592,27 +767,69 @@ export default function FaceCamera({ onVerified, onBack }) {
                   ? "Capture & continue"
                   : "Complete head movement check"
                 : isGuideDemoComplete
-                  ? cameraReady
+                  ? cameraReady && faceDetectionReady
                     ? "Start movement check"
-                    : "Waiting for camera..."
+                    : cameraReady
+                      ? "Loading face detection..."
+                      : "Waiting for camera..."
                   : "Guide playing..."}
           </button>
           {error && (
-            <button
-              className="face-continue-button"
-              type="button"
-              onClick={() => onVerified(demoEmployee)}
-            >
-              Continue to map in demo mode
-            </button>
+            <>
+              <button
+                className="face-continue-button"
+                type="button"
+                onClick={() => setCameraRetry((attempt) => attempt + 1)}
+              >
+                Retry camera and face tracking
+              </button>
+              <button
+                className="face-continue-button"
+                type="button"
+                onClick={() => onVerified(demoEmployee)}
+              >
+                Continue to map in demo mode
+              </button>
+            </>
           )}
 
           <p className="face-demo-notice">
-            Demo mode: head movement is checked, but identity is simulated for Demo
-            Surveyor (SURV-001). The captured image is not uploaded or saved.
+            Demo mode: the three head movements are checked, then the demo signs in as
+            Jay. The captured image is not uploaded or saved.
           </p>
         </section>
       </div>
+      {successEmployee && (
+        <div className="face-success-backdrop">
+          <section
+            className="face-success-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="face-success-title"
+            aria-describedby="face-success-message"
+          >
+            <span className="face-success-icon" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path d="m8 16 5 5L24 10" />
+              </svg>
+            </span>
+            <p className="face-login-eyebrow">SURVEYOR PORTAL</p>
+            <h2 id="face-success-title">Login successful</h2>
+            <p id="face-success-message">
+              Welcome, <strong>{successEmployee.name}</strong>. You can now open the
+              survey map.
+            </p>
+            <button
+              ref={successContinueRef}
+              className="face-success-continue"
+              type="button"
+              onClick={() => onVerified(successEmployee)}
+            >
+              Continue to map
+            </button>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

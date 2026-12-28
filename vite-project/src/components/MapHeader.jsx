@@ -24,7 +24,7 @@ export default function MapHeader({ employee, onSearch, onEndSession }) {
           <span className="portal-avatar" aria-hidden="true">
             {(employee?.name?.trim()?.[0] || "A").toUpperCase()}
           </span>
-          <span className="portal-account-label">Admin</span>
+          <span className="portal-account-label">{employee?.name || "Admin"}</span>
           <svg
             className="portal-account-icon"
             viewBox="0 0 24 24"

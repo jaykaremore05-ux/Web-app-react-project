@@ -1,6 +1,6 @@
 export const demoEmployee = Object.freeze({
-  id: "demo-surveyor",
-  name: "Demo Surveyor",
+  id: "demo-jay",
+  name: "Jay",
   employee_code: "SURV-001",
 });
 

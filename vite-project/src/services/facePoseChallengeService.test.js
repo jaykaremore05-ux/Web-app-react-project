@@ -25,30 +25,41 @@ test("classifies centered, tilted, and side-turned face landmarks", () => {
   assert.equal(classifyHeadDirection([]), null);
 });
 
-test("requires a stable center, up, both sides, down, and a return to center", () => {
+test("requires a stable up, down, and either side movement", () => {
   let challenge = createFacePoseChallenge();
   const hold = (direction, start) => {
     challenge = advanceFacePoseChallenge(challenge, direction, start);
     challenge = advanceFacePoseChallenge(challenge, direction, start + 500);
   };
 
-  hold("center", 0);
   assert.equal(challenge.step, "up");
-  hold("up", 600);
-  assert.equal(challenge.step, "first-side");
-  hold("right", 1200);
-  assert.equal(challenge.step, "opposite-side");
-  hold("left", 1800);
+  hold("up", 0);
   assert.equal(challenge.step, "down");
-  hold("down", 2400);
-  assert.equal(challenge.step, "return-center");
-  hold("center", 3000);
+  hold("down", 600);
+  assert.equal(challenge.step, "side");
+  hold("left", 1200);
   assert.equal(challenge.step, "complete");
 });
 
 test("does not advance before a pose is held long enough", () => {
   let challenge = createFacePoseChallenge();
-  challenge = advanceFacePoseChallenge(challenge, "center", 0);
-  challenge = advanceFacePoseChallenge(challenge, "center", 200);
-  assert.equal(challenge.step, "center");
+  challenge = advanceFacePoseChallenge(challenge, "up", 0);
+  challenge = advanceFacePoseChallenge(challenge, "up", 349);
+  assert.equal(challenge.step, "up");
+
+  challenge = advanceFacePoseChallenge(challenge, "up", 350);
+  assert.equal(challenge.step, "down");
+});
+
+test("accepts either left or right for the side movement", () => {
+  for (const direction of ["left", "right"]) {
+    let challenge = createFacePoseChallenge();
+    challenge = advanceFacePoseChallenge(challenge, "up", 0);
+    challenge = advanceFacePoseChallenge(challenge, "up", 350);
+    challenge = advanceFacePoseChallenge(challenge, "down", 400);
+    challenge = advanceFacePoseChallenge(challenge, "down", 750);
+    challenge = advanceFacePoseChallenge(challenge, direction, 800);
+    challenge = advanceFacePoseChallenge(challenge, direction, 1150);
+    assert.equal(challenge.step, "complete");
+  }
 });
