@@ -154,6 +154,10 @@ export default function FaceCamera({ onVerified, onBack }) {
 
         const faceLandmarker = await initializeMediaPipe();
         if (cancelled) return;
+        const canvas = canvasRef.current;
+        if (!canvas) {
+          throw new Error("Could not initialize the face tracking preview.");
+        }
         const context = canvas.getContext("2d");
         if (!context) {
           throw new Error("Could not initialize the face tracking preview.");
