@@ -133,7 +133,120 @@ function sessionCookie(value, maxAge) {
   return `map_session=${encodeURIComponent(value)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`;
 }
 
+function validateGisRequest(body) {
+  if (
+    typeof body?.question !== "string" ||
+    !body.question.trim() ||
+    body.question.length > 500 ||
+    !Array.isArray(body.schema) ||
+    body.schema.length > 30
+  ) {
+    throw Object.assign(new Error("Provide a question and a valid feature schema."), {
+      statusCode: 400,
+    });
+  }
+
+  const schema = body.schema.map((field) => {
+    if (
+      typeof field?.name !== "string" ||
+      field.name.length > 80 ||
+      !Array.isArray(field.values) ||
+      field.values.length > 40 ||
+      field.values.some((value) => typeof value !== "string" || value.length > 120)
+    ) {
+      throw Object.assign(new Error("The feature schema is invalid."), {
+        statusCode: 400,
+      });
+    }
+    return { name: field.name, values: field.values };
+  });
+
+  return { question: body.question.trim(), schema };
+}
+
+async function interpretGisQuestion(question, schema) {
+  const apiKey = process.env.LLM_API_KEY?.trim();
+  if (!apiKey) return { configured: false };
+
+  const endpoint =
+    process.env.LLM_API_URL?.trim() ||
+    "https://api.openai.com/v1/chat/completions";
+  const model = process.env.LLM_MODEL?.trim() || "gpt-4o-mini";
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    signal: AbortSignal.timeout(12000),
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      max_tokens: 120,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content:
+            'Convert the GIS question into JSON only: {"action":"count|filter|report|unknown","field":"field name or null","value":"exact observed value or null"}. Choose field and value only from the provided schema. Use count for numeric questions, filter for requests to show/find/highlight features, report for report/export requests. Never invent field names or values. Do not answer the question.',
+        },
+        {
+          role: "user",
+          content: JSON.stringify({ question, schema }),
+        },
+      ],
+    }),
+  });
+
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(
+      payload?.error?.message || "The configured LLM provider returned an error.",
+    );
+  }
+
+  let intent;
+  try {
+    intent = JSON.parse(payload?.choices?.[0]?.message?.content ?? "");
+  } catch {
+    throw new Error("The LLM provider returned an invalid interpretation.");
+  }
+
+  if (!["count", "filter", "report", "unknown"].includes(intent?.action)) {
+    return { configured: true, intent: { action: "unknown" } };
+  }
+  if (intent.field != null) {
+    const field = schema.find((candidate) => candidate.name === intent.field);
+    if (!field || !field.values.includes(String(intent.value))) {
+      return { configured: true, intent: { action: "unknown" } };
+    }
+    return {
+      configured: true,
+      intent: { action: intent.action, field: field.name, value: String(intent.value) },
+    };
+  }
+  return { configured: true, intent: { action: intent.action } };
+}
+
 async function handleApiRequest(request, response, pathname) {
+  if (pathname === "/api/gis/interpret") {
+    if (request.method !== "POST") {
+      sendJson(response, 405, { error: "Method not allowed." });
+      return;
+    }
+    try {
+      const { question, schema } = validateGisRequest(await readJsonBody(request));
+      sendJson(response, 200, await interpretGisQuestion(question, schema));
+    } catch (error) {
+      sendJson(response, error.statusCode || 502, {
+        error: error.statusCode
+          ? error.message
+          : "Could not interpret the GIS question. Check the LLM provider settings and try again.",
+      });
+    }
+    return;
+  }
+
   if (pathname === "/api/login" && request.method === "POST") {
     const clientKey = getClientKey(request);
     if (isRateLimited(clientKey)) {

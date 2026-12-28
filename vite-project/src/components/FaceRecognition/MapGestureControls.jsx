@@ -8,7 +8,15 @@ import {
   LuPlay,
   LuZoomIn,
 } from "react-icons/lu";
-import { initializeHandLandmarker } from "../../services/mediapipeService";
+import {
+  initializeHandLandmarker,
+  initializeMediaPipe,
+} from "../../services/mediapipeService";
+import {
+  createEyeBlinkState,
+  detectDoubleBlink,
+  getEyeAspectRatios,
+} from "../../services/eyeBlinkService.js";
 import { useMapStore } from "../../store/mapStore";
 import VoiceMapCommands from "../map/VoiceMapCommands.jsx";
 import "./MapGestureControls.css";
@@ -142,7 +150,7 @@ function clampZoom(view, zoom, map) {
   return Math.max(minZoom, Math.min(maxZoom, zoom));
 }
 
-export default function MapGestureControls({ onVoiceCommand }) {
+export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot }) {
   const map = useMapStore((state) => state.map);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -162,7 +170,11 @@ export default function MapGestureControls({ onVoiceCommand }) {
     triggered: false,
   });
   const controlsEnabledRef = useRef(true);
+  const blinkCaptureEnabledRef = useRef(true);
+  const eyeBlinkStateRef = useRef(createEyeBlinkState());
   const [controlsEnabled, setControlsEnabled] = useState(true);
+  const [blinkCaptureEnabled, setBlinkCaptureEnabled] = useState(true);
+  const [blinkStatus, setBlinkStatus] = useState("Double-blink screenshot is on.");
   const [status, setStatus] = useState("Starting hand controls...");
   const [panelPosition, setPanelPosition] = useState(null);
 
@@ -238,6 +250,8 @@ export default function MapGestureControls({ onVoiceCommand }) {
     let animationId;
     let stream;
     let previousVideoTime = -1;
+    let previousFaceDetectionTime = 0;
+    let faceLandmarker = null;
 
     const updateStatus = (nextStatus) => {
       setStatus((current) => (current === nextStatus ? current : nextStatus));
@@ -263,6 +277,22 @@ export default function MapGestureControls({ onVoiceCommand }) {
         if (!video) return;
         video.srcObject = stream;
         await video.play();
+
+        void initializeMediaPipe()
+          .then((landmarker) => {
+            if (cancelled) return;
+            faceLandmarker = landmarker;
+            setBlinkStatus("Eye detection is ready for double-blink screenshots.");
+          })
+          .catch((error) => {
+            if (!cancelled) {
+              setBlinkStatus(
+                error instanceof Error
+                  ? `Eye detection unavailable: ${error.message}`
+                  : "Eye detection could not start.",
+              );
+            }
+          });
 
         const handLandmarker = await initializeHandLandmarker();
         if (cancelled) return;
@@ -295,10 +325,59 @@ export default function MapGestureControls({ onVoiceCommand }) {
                 startedAt: 0,
                 triggered: false,
               };
+              eyeBlinkStateRef.current = createEyeBlinkState();
               return;
             }
 
             const timestamp = performance.now();
+            if (
+              faceLandmarker &&
+              blinkCaptureEnabledRef.current &&
+              timestamp - previousFaceDetectionTime >= 80
+            ) {
+              previousFaceDetectionTime = timestamp;
+              try {
+                const faceResult = faceLandmarker.detectForVideo(
+                  currentVideo,
+                  timestamp,
+                );
+                const faceLandmarks = faceResult.faceLandmarks?.[0];
+                if (!blinkCaptureEnabledRef.current) {
+                  eyeBlinkStateRef.current = createEyeBlinkState();
+                } else if (
+                  detectDoubleBlink(
+                    eyeBlinkStateRef.current,
+                    getEyeAspectRatios(
+                      faceLandmarks,
+                      currentVideo.videoWidth,
+                      currentVideo.videoHeight,
+                    ),
+                    timestamp,
+                  )
+                ) {
+                  setBlinkStatus("Double blink detected. Saving the map screenshot…");
+                  Promise.resolve()
+                    .then(() => onTakeScreenshot())
+                    .then(() =>
+                      setBlinkStatus("Double-blink screenshot saved as a PNG."),
+                    )
+                    .catch((error) =>
+                      setBlinkStatus(
+                        error instanceof Error
+                          ? `Screenshot failed: ${error.message}`
+                          : "Could not save the double-blink screenshot.",
+                      ),
+                    );
+                }
+              } catch (error) {
+                faceLandmarker = null;
+                setBlinkStatus(
+                  error instanceof Error
+                    ? `Eye detection stopped: ${error.message}`
+                    : "Eye detection stopped unexpectedly.",
+                );
+              }
+            }
             const handResult = handLandmarker.detectForVideo(currentVideo, timestamp);
             const hands = handResult.landmarks;
             drawHandLandmarks(canvas, currentVideo, hands);
@@ -496,13 +575,25 @@ export default function MapGestureControls({ onVoiceCommand }) {
       stream?.getTracks().forEach((track) => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
     };
-  }, [map]);
+  }, [map, onTakeScreenshot]);
 
   const toggleControls = () => {
     const nextEnabled = !controlsEnabled;
     controlsEnabledRef.current = nextEnabled;
     setControlsEnabled(nextEnabled);
     setStatus(nextEnabled ? "Hand controls active." : "Hand controls paused.");
+  };
+
+  const toggleBlinkCapture = () => {
+    const nextEnabled = !blinkCaptureEnabled;
+    blinkCaptureEnabledRef.current = nextEnabled;
+    setBlinkCaptureEnabled(nextEnabled);
+    eyeBlinkStateRef.current = createEyeBlinkState();
+    setBlinkStatus(
+      nextEnabled
+        ? "Double-blink screenshot is on."
+        : "Double-blink screenshot is off.",
+    );
   };
 
   return (
@@ -590,6 +681,23 @@ export default function MapGestureControls({ onVoiceCommand }) {
             <span>
               <strong>Map layers</strong>
               <small>Hold 2 fingers for layers; 1 finger for Feature Layer.</small>
+            </span>
+          </div>
+          <div className="map-gesture-tip">
+            <span className="map-gesture-tip-icon" aria-hidden="true">
+              👁
+            </span>
+            <span>
+              <strong>Screenshot</strong>
+              <small>{blinkStatus}</small>
+              <button
+                className="map-gesture-blink-toggle"
+                type="button"
+                aria-pressed={blinkCaptureEnabled}
+                onClick={toggleBlinkCapture}
+              >
+                Double-blink {blinkCaptureEnabled ? "on" : "off"}
+              </button>
             </span>
           </div>
         </div>

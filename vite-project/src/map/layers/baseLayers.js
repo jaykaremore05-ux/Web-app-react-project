@@ -10,6 +10,7 @@ osmLayer.set("title", "OpenStreetMap");
 export const satelliteLayer = new TileLayer({
   source: new XYZ({
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    crossOrigin: "anonymous",
     attributions:
       'Tiles &copy; <a href="https://www.esri.com/">Esri</a> and its contributors',
   }),

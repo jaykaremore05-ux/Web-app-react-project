@@ -1,14 +1,14 @@
 .map-gesture-panel {
   position: fixed;
   z-index: 1101;
-  bottom: 46px;
-  left: 18px;
+  top: 72px;
+  right: 180px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 9px;
-  width: min(400px, calc(100vw - 24px));
+  width: min(360px, calc(100vw - 32px));
   height: 360px;
-  min-width: min(300px, calc(100vw - 20px));
+  min-width: min(300px, calc(100vw - 32px));
   min-height: 290px;
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 24px);
@@ -16,15 +16,13 @@
   padding: 11px;
   overflow: auto;
   resize: both;
-  border: 1px solid rgba(172, 221, 211, 0.2);
-  border-radius: 16px;
-  background:
-    radial-gradient(ellipse at 12% 0%, rgba(52, 179, 146, 0.16), transparent 42%),
-    linear-gradient(145deg, rgba(14, 31, 40, 0.98), rgba(7, 18, 26, 0.98));
+  border: 1px solid rgba(31, 41, 28, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.98);
   box-shadow:
-    0 20px 55px rgba(0, 0, 0, 0.38),
-    0 4px 14px rgba(0, 0, 0, 0.22);
-  color: #eff8f6;
+    0 8px 26px rgba(20, 34, 20, 0.18),
+    0 2px 7px rgba(20, 34, 20, 0.1);
+  color: #27243a;
   font:
     13px/1.4 system-ui,
     "Segoe UI",
@@ -53,15 +51,15 @@
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  color: #65e0ba;
+  color: #536a22;
 }
 
 .map-gesture-heading-icon {
   width: 36px;
   height: 36px;
-  border: 1px solid rgba(100, 224, 186, 0.2);
-  border-radius: 12px;
-  background: rgba(57, 191, 151, 0.12);
+  border: 1px solid #e1ecc7;
+  border-radius: 10px;
+  background: #f0f5e5;
   font-size: 19px;
 }
 
@@ -72,6 +70,7 @@
 
 .map-gesture-heading strong {
   overflow: hidden;
+  color: #27243a;
   font-size: 14px;
   letter-spacing: 0.01em;
   text-overflow: ellipsis;
@@ -79,7 +78,7 @@
 }
 
 .map-gesture-heading small {
-  color: #91aaa9;
+  color: #697267;
   font-size: 11px;
 }
 
@@ -89,10 +88,10 @@
   flex: 0 0 auto;
   gap: 6px;
   padding: 5px 8px;
-  border: 1px solid rgba(211, 222, 222, 0.13);
+  border: 1px solid #e5e8df;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.045);
-  color: #aab9ba;
+  background: #f5f7f1;
+  color: #697267;
   font-size: 10px;
   font-weight: 700;
 }
@@ -103,18 +102,19 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #718285;
+  background: #a7ad9e;
 }
 
 .map-gesture-enabled.is-active > span,
 .map-gesture-status-icon.is-active {
-  background: #55e0ae;
-  box-shadow: 0 0 10px rgba(85, 224, 174, 0.68);
+  background: #799a1e;
+  box-shadow: 0 0 8px rgba(121, 154, 30, 0.35);
 }
 
 .map-gesture-enabled.is-active {
-  border-color: rgba(85, 224, 174, 0.25);
-  color: #8cebc9;
+  border-color: #d9e7b9;
+  background: #f0f5e5;
+  color: #536a22;
 }
 
 .map-gesture-drag-handle {
@@ -124,18 +124,18 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.045);
-  color: #a9bfbd;
+  border: 1px solid #e5e8df;
+  border-radius: 8px;
+  background: #f7f8f5;
+  color: #536a22;
   cursor: grab;
   font-size: 17px;
   touch-action: none;
 }
 
 .map-gesture-drag-handle:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #eff8f6;
+  background: #eef3e4;
+  color: #34451b;
 }
 
 .map-gesture-drag-handle:active {
@@ -144,7 +144,7 @@
 
 .map-gesture-drag-handle:focus-visible,
 .map-gesture-toggle:focus-visible {
-  outline: 2px solid #65e0ba;
+  outline: 2px solid #799a1e;
   outline-offset: 2px;
 }
 
@@ -161,7 +161,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid rgba(177, 219, 211, 0.15);
+  border: 1px solid #d7ddd1;
   border-radius: 13px;
   background: #081117;
 }
@@ -229,17 +229,17 @@
   gap: 7px;
   min-width: 0;
   padding: 6px;
-  border: 1px solid rgba(189, 221, 214, 0.1);
+  border: 1px solid #e5e8df;
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.035);
+  background: #f7f8f5;
 }
 
 .map-gesture-tip-icon {
   width: 27px;
   height: 27px;
-  border: 1px solid rgba(101, 224, 186, 0.16);
-  border-radius: 9px;
-  background: rgba(57, 191, 151, 0.1);
+  border: 1px solid #e1ecc7;
+  border-radius: 8px;
+  background: #f0f5e5;
   font-size: 14px;
 }
 
@@ -250,14 +250,36 @@
 }
 
 .map-gesture-tip strong {
-  color: #e8f4f1;
+  color: #343b2e;
   font-size: 11px;
 }
 
 .map-gesture-tip small {
-  color: #9eb4b1;
+  color: #697267;
   font-size: 9px;
   line-height: 1.35;
+}
+
+.map-gesture-blink-toggle {
+  justify-self: start;
+  margin-top: 3px;
+  padding: 3px 6px;
+  border: 1px solid #d9e3cb;
+  border-radius: 6px;
+  background: #f0f5e5;
+  color: #34451b;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.map-gesture-blink-toggle:hover {
+  background: #e4efcf;
+}
+
+.map-gesture-blink-toggle:focus-visible {
+  outline: 2px solid #799a1e;
+  outline-offset: 2px;
 }
 
 .map-gesture-footer {
@@ -283,7 +305,7 @@
 .map-gesture-status p {
   min-width: 0;
   margin: 0;
-  color: #a9c1bd;
+  color: #53604d;
   font-size: 10px;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -296,19 +318,19 @@
   gap: 8px;
   min-width: 0;
   padding-top: 6px;
-  border-top: 1px solid rgba(189, 221, 214, 0.1);
+  border-top: 1px solid #e5e8df;
 }
 
 .map-gesture-actions .voice-map-control {
-  color: #d7e8e4;
+  color: #34451b;
 }
 
 .map-gesture-actions .voice-map-status {
-  color: #91aaa9;
+  color: #697267;
 }
 
 .map-gesture-actions .voice-map-examples summary {
-  color: #75d8b7;
+  color: #536a22;
 }
 
 .map-gesture-toggle {
@@ -318,10 +340,10 @@
   gap: 6px;
   min-height: 31px;
   padding: 6px 8px;
-  border: 1px solid rgba(101, 224, 186, 0.25);
+  border: 1px solid #d9e3cb;
   border-radius: 9px;
-  background: rgba(57, 191, 151, 0.13);
-  color: #9af0d2;
+  background: #f0f5e5;
+  color: #34451b;
   cursor: pointer;
   font: inherit;
   font-size: 10px;
@@ -330,7 +352,7 @@
 }
 
 .map-gesture-toggle:hover {
-  background: rgba(57, 191, 151, 0.22);
+  background: #e4efcf;
 }
 
 .map-gesture-toggle svg {
@@ -339,12 +361,12 @@
 
 @media (max-width: 560px) {
   .map-gesture-panel {
-    bottom: 38px;
-    left: 10px;
-    width: min(350px, calc(100vw - 20px));
-    height: min(350px, calc(100dvh - 20px));
+    top: calc(var(--map-control-top, 132px) + 48px);
+    right: 10px;
+    width: min(320px, calc(100vw - 24px));
+    height: min(320px, calc(100dvh - 120px));
     min-width: min(280px, calc(100vw - 20px));
-    min-height: min(275px, calc(100dvh - 20px));
+    min-height: min(275px, calc(100dvh - 120px));
     padding: 9px;
     border-radius: 14px;
   }
@@ -372,7 +394,8 @@
 
 @media (max-width: 560px) and (max-height: 500px) {
   .map-gesture-panel {
-    height: min(310px, calc(100dvh - 20px));
+    top: 96px;
+    height: min(280px, calc(100dvh - 110px));
   }
 }
 

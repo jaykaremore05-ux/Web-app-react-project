@@ -12,6 +12,7 @@ function App() {
   const [stage, setStage] = useState(ENABLE_LOGIN_FLOW ? "intro" : "map");
   const [employee, setEmployee] = useState(demoEmployee);
   const voiceCommandHandlerRef = useRef(null);
+  const screenshotHandlerRef = useRef(null);
 
   const registerVoiceCommandHandler = useCallback((handler) => {
     voiceCommandHandlerRef.current = handler;
@@ -23,6 +24,18 @@ function App() {
       throw new Error("The map is still loading. Try that command again.");
     }
     return handler(transcript);
+  }, []);
+
+  const registerScreenshotHandler = useCallback((handler) => {
+    screenshotHandlerRef.current = handler;
+  }, []);
+
+  const handleScreenshot = useCallback(() => {
+    const handler = screenshotHandlerRef.current;
+    if (!handler) {
+      return Promise.reject(new Error("The map is still loading. Try again shortly."));
+    }
+    return handler();
   }, []);
 
   if (stage === "intro") {
@@ -45,11 +58,15 @@ function App() {
     <div className="verified-gis-app">
       <OpenLayersMap
         onVoiceCommandReady={registerVoiceCommandHandler}
+        onScreenshotReady={registerScreenshotHandler}
         employee={employee}
         onEndSession={() => setStage("intro")}
       >
         <DrawPolygon />
-        <MapGestureControls onVoiceCommand={handleVoiceCommand} />
+        <MapGestureControls
+          onVoiceCommand={handleVoiceCommand}
+          onTakeScreenshot={handleScreenshot}
+        />
       </OpenLayersMap>
     </div>
   );

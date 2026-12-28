@@ -8,6 +8,7 @@ import { osmLayer, satelliteLayer } from "./layers/baseLayers.js";
 import markerLayer from "./layers/markerLayer.js";
 import geologyLayer from "./layers/geoJsonLayer.js";
 import { createFeatureLayer, featureLayerStyle } from "./layers/featureLayer.js";
+import GisAssistant from "../components/GisAssistant.jsx";
 
 import { useMapStore } from "../store/mapStore.js";
 import { getLayers } from "../services/featureService.js";
@@ -21,6 +22,10 @@ import View from "ol/View";
 import ScaleLine from "ol/control/ScaleLine.js";
 import { defaults as defaultControls } from "ol/control/defaults.js";
 import { fromLonLat, toLonLat } from "ol/proj";
+import CircleStyle from "ol/style/Circle";
+import Fill from "ol/style/Fill";
+import Stroke from "ol/style/Stroke";
+import Style from "ol/style/Style";
 
 import "ol/ol.css";
 import "./styles/map.css";
@@ -37,8 +42,32 @@ const fitFeatureLayer = (mapInstance, layer) => {
 };
 
 const DEFAULT_MAP_CENTER = [82.80761, 25.44695];
+const assistantMatchStyle = new Style({
+  image: new CircleStyle({
+    radius: 10,
+    fill: new Fill({ color: "#f0d340" }),
+    stroke: new Stroke({ color: "#382f08", width: 2 }),
+  }),
+  fill: new Fill({ color: "rgba(240, 211, 64, 0.45)" }),
+  stroke: new Stroke({ color: "#806900", width: 3 }),
+});
+const assistantDimStyle = new Style({
+  image: new CircleStyle({
+    radius: 4,
+    fill: new Fill({ color: "rgba(115, 115, 115, 0.35)" }),
+    stroke: new Stroke({ color: "rgba(255, 255, 255, 0.45)", width: 1 }),
+  }),
+  fill: new Fill({ color: "rgba(115, 115, 115, 0.12)" }),
+  stroke: new Stroke({ color: "rgba(90, 90, 90, 0.25)", width: 1 }),
+});
 
-const OpenLayersMap = ({ onVoiceCommandReady, employee, onEndSession, children }) => {
+const OpenLayersMap = ({
+  onVoiceCommandReady,
+  onScreenshotReady,
+  employee,
+  onEndSession,
+  children,
+}) => {
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const popupRef = useRef(null);
@@ -292,6 +321,200 @@ const OpenLayersMap = ({ onVoiceCommandReady, employee, onEndSession, children }
     [map],
   );
 
+  const searchAssistantLocation = useCallback(
+    async (query) => {
+      const location = await searchMapLocation(query);
+      handleSearch(location);
+      return location.display_name ?? query;
+    },
+    [handleSearch],
+  );
+
+  const takeMapScreenshot = useCallback(
+    () =>
+      new Promise((resolve, reject) => {
+        if (!map) {
+          reject(new Error("The map is not ready to capture yet."));
+          return;
+        }
+
+        let renderKey;
+        const handleRenderComplete = () => {
+          unByKey(renderKey);
+          try {
+            const size = map.getSize();
+            if (!size) throw new Error("The map has no visible size to capture.");
+
+            const pixelRatio = map.getPixelRatio();
+            const screenshot = document.createElement("canvas");
+            screenshot.width = Math.round(size[0] * pixelRatio);
+            screenshot.height = Math.round(size[1] * pixelRatio);
+            const context = screenshot.getContext("2d");
+            if (!context) throw new Error("Could not create the screenshot canvas.");
+
+            const canvases = map.getViewport().querySelectorAll(".ol-layer canvas");
+            if (canvases.length === 0) {
+              throw new Error("The map has no rendered layers to capture.");
+            }
+
+            canvases.forEach((canvas) => {
+              if (!canvas.width || !canvas.height) return;
+              const layerElement = canvas.closest(".ol-layer");
+              const layerStyle = layerElement
+                ? getComputedStyle(layerElement)
+                : null;
+              if (
+                layerStyle?.display === "none" ||
+                layerStyle?.visibility === "hidden"
+              ) {
+                return;
+              }
+              const transform = canvas.style.transform;
+              const matrix =
+                transform && transform !== "none"
+                  ? new DOMMatrixReadOnly(transform)
+                  : new DOMMatrixReadOnly();
+              context.setTransform(
+                pixelRatio * matrix.a,
+                pixelRatio * matrix.b,
+                pixelRatio * matrix.c,
+                pixelRatio * matrix.d,
+                pixelRatio * matrix.e,
+                pixelRatio * matrix.f,
+              );
+              const layerOpacity = layerElement?.style.opacity;
+              context.globalAlpha = layerOpacity ? Number(layerOpacity) : 1;
+              context.drawImage(canvas, 0, 0);
+            });
+
+            context.setTransform(1, 0, 0, 1, 0, 0);
+            context.globalAlpha = 1;
+            const attribution = map
+              .getViewport()
+              .querySelector(".ol-attribution")
+              ?.textContent?.replace(/\s+/g, " ")
+              .trim();
+            if (attribution) {
+              const padding = 6 * pixelRatio;
+              context.font = `${11 * pixelRatio}px sans-serif`;
+              const textWidth = context.measureText(attribution).width;
+              const labelWidth = textWidth + padding * 2;
+              const labelHeight = 18 * pixelRatio;
+              const left = screenshot.width - labelWidth - padding;
+              const top = screenshot.height - labelHeight - padding;
+              context.fillStyle = "rgba(255, 255, 255, 0.88)";
+              context.fillRect(left, top, labelWidth, labelHeight);
+              context.fillStyle = "#222";
+              context.fillText(
+                attribution,
+                left + padding,
+                top + labelHeight - padding,
+              );
+            }
+            screenshot.toBlob((blob) => {
+              if (!blob) {
+                reject(new Error("The browser could not create a PNG screenshot."));
+                return;
+              }
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = `gis-map-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              resolve();
+            }, "image/png");
+          } catch (error) {
+            reject(
+              error instanceof Error
+                ? error
+                : new Error("Could not capture the map screenshot."),
+            );
+          }
+        };
+
+        renderKey = map.once("rendercomplete", handleRenderComplete);
+        map.renderSync();
+      }),
+    [map],
+  );
+
+  useEffect(() => {
+    onScreenshotReady?.(takeMapScreenshot);
+    return () => onScreenshotReady?.(null);
+  }, [onScreenshotReady, takeMapScreenshot]);
+
+  const applyAssistantFilter = useCallback(
+    (matchingFeatures) => {
+      if (!featureLayer || !map) {
+        throw new Error("The Feature Layer is not ready to filter.");
+      }
+
+      const matchingSet = new Set(matchingFeatures);
+      featureLayer.setStyle((feature) =>
+        matchingSet.has(feature) ? assistantMatchStyle : assistantDimStyle,
+      );
+      featureLayer.setVisible(true);
+      useMapStore.getState().setShowFeatureLayer(true);
+
+      if (matchingFeatures.length > 0) {
+        const extent = [Infinity, Infinity, -Infinity, -Infinity];
+        matchingFeatures.forEach((feature) => {
+          const geometryExtent = feature.getGeometry()?.getExtent();
+          if (!geometryExtent) return;
+          extent[0] = Math.min(extent[0], geometryExtent[0]);
+          extent[1] = Math.min(extent[1], geometryExtent[1]);
+          extent[2] = Math.max(extent[2], geometryExtent[2]);
+          extent[3] = Math.max(extent[3], geometryExtent[3]);
+        });
+        if (extent.every(Number.isFinite)) {
+          map.getView().fit(extent, {
+            padding: [70, 70, 70, 70],
+            duration: 600,
+            maxZoom: 16,
+          });
+        }
+      }
+    },
+    [featureLayer, map],
+  );
+
+  const clearAssistantFilter = useCallback(() => {
+    featureLayer?.setStyle(featureLayerStyle);
+  }, [featureLayer]);
+
+  const ensureAssistantFeaturesLoaded = useCallback(() => {
+    if (!featureLayer) {
+      return Promise.reject(new Error("The Feature Layer is not ready."));
+    }
+
+    const source = featureLayer.getSource();
+    if (source.getFeatures().length > 0) return Promise.resolve();
+
+    return new Promise((resolve, reject) => {
+      let loadEndKey;
+      let loadErrorKey;
+      const cleanup = () => unByKey([loadEndKey, loadErrorKey]);
+
+      loadEndKey = source.once("featuresloadend", () => {
+        cleanup();
+        resolve();
+      });
+      loadErrorKey = source.once("featuresloaderror", () => {
+        cleanup();
+        reject(
+          new Error(
+            "Could not load FeatureServer records. Check the URL, permissions, and CORS settings.",
+          ),
+        );
+      });
+
+      featureLayer.setVisible(true);
+      useMapStore.getState().setShowFeatureLayer(true);
+      source.refresh();
+    });
+  }, [featureLayer]);
+
   const handleVoiceCommand = useCallback(
     async (transcript) => {
       if (!map) throw new Error("The map is still loading. Try again shortly.");
@@ -442,6 +665,17 @@ const OpenLayersMap = ({ onVoiceCommandReady, employee, onEndSession, children }
         employee={employee}
         onSearch={handleSearch}
         onEndSession={onEndSession}
+        assistant={
+          <GisAssistant
+            featureLayer={featureLayer}
+            map={map}
+            onApplyFilter={applyAssistantFilter}
+            onClearFilter={clearAssistantFilter}
+            onEnsureFeaturesLoaded={ensureAssistantFeaturesLoaded}
+            onSearchLocation={searchAssistantLocation}
+            onTakeScreenshot={takeMapScreenshot}
+          />
+        }
       />
       <div className="portal-map-navigation" aria-label="Map navigation">
         <button

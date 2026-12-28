@@ -1,7 +1,7 @@
 import SearchBox from "./map/SearchBox.jsx";
 import "./MapHeader.css";
 
-export default function MapHeader({ employee, onSearch, onEndSession }) {
+export default function MapHeader({ employee, onSearch, onEndSession, assistant }) {
   return (
     <header className="portal-header">
       <div className="portal-brand">
@@ -19,29 +19,32 @@ export default function MapHeader({ employee, onSearch, onEndSession }) {
 
       <SearchBox onSearch={onSearch} />
 
-      <details className="portal-account">
-        <summary aria-label="Open account menu">
-          <span className="portal-avatar" aria-hidden="true">
-            {(employee?.name?.trim()?.[0] || "A").toUpperCase()}
-          </span>
-          <span className="portal-account-label">{employee?.name || "Admin"}</span>
-          <svg
-            className="portal-account-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path d="M14 4h6v16h-6M10 16l4-4-4-4m4 4H4" />
-          </svg>
-        </summary>
-        <div className="portal-account-menu">
-          <strong>{employee?.name || "Admin"}</strong>
-          {employee?.employee_code && <span>{employee.employee_code}</span>}
-          <button type="button" onClick={onEndSession}>
-            End session
-          </button>
-        </div>
-      </details>
+      <div className="portal-header-actions">
+        {assistant}
+        <details className="portal-account">
+          <summary aria-label="Open account menu">
+            <span className="portal-avatar" aria-hidden="true">
+              {(employee?.name?.trim()?.[0] || "A").toUpperCase()}
+            </span>
+            <span className="portal-account-label">{employee?.name || "Admin"}</span>
+            <svg
+              className="portal-account-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="M14 4h6v16h-6M10 16l4-4-4-4m4 4H4" />
+            </svg>
+          </summary>
+          <div className="portal-account-menu">
+            <strong>{employee?.name || "Admin"}</strong>
+            {employee?.employee_code && <span>{employee.employee_code}</span>}
+            <button type="button" onClick={onEndSession}>
+              End session
+            </button>
+          </div>
+        </details>
+      </div>
     </header>
   );
 }
