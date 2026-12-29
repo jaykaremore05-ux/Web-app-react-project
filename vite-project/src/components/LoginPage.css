@@ -1,0 +1,516 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Poppins:wght@400;500;600;700&display=swap");
+
+body {
+  margin: 0;
+}
+
+.map-login-page {
+  --map-ink: #183d32;
+  --map-muted: #74838a;
+  --map-accent: #16835f;
+  position: relative;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 43%, rgba(255, 255, 255, 0.9), transparent 58%),
+    linear-gradient(145deg, #eef3f1, #e1e9e7);
+  color: var(--map-ink);
+  font-family: "Poppins", "Segoe UI", sans-serif;
+}
+
+.map-login-visual {
+  position: absolute;
+  inset: 0 42% 0 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 48% 48%, rgba(0, 98, 79, 0.3), transparent 58%),
+    linear-gradient(140deg, #061716, #03110f);
+  pointer-events: none;
+}
+
+.login-map-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.india-earth-image {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 25% center;
+  opacity: 0;
+  animation: india-earth-arrives 2s 5.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.globe-transition {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: clamp(280px, 33vw, 430px);
+  aspect-ratio: 1;
+  perspective: 900px;
+  transform: translate(-50%, -50%);
+  animation: globe-journey 7.2s cubic-bezier(0.44, 0, 0.2, 1) both;
+}
+
+.rotating-globe {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: globe-rotation 7.2s linear infinite;
+}
+
+.rotating-globe svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 25px rgba(33, 230, 172, 0.24));
+}
+
+.globe-sphere {
+  fill: #082823;
+  stroke: rgba(61, 237, 187, 0.72);
+  stroke-width: 1.5;
+}
+
+.globe-latitude,
+.globe-meridian {
+  fill: none;
+  stroke: rgba(52, 225, 175, 0.48);
+  stroke-width: 1;
+}
+
+.globe-landmasses {
+  fill: rgba(32, 206, 153, 0.72);
+  stroke: rgba(80, 255, 202, 0.42);
+  stroke-width: 0.8;
+}
+
+.map-theme-toggle {
+  position: absolute;
+  z-index: 5;
+  top: 22px;
+  right: 24px;
+  display: inline-flex;
+  min-width: 74px;
+  height: 33px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid rgba(70, 99, 102, 0.21);
+  border-radius: 20px;
+  background: rgba(248, 251, 249, 0.72);
+  color: #435c60;
+  cursor: pointer;
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 8px;
+  letter-spacing: 0.7px;
+  backdrop-filter: blur(9px);
+  transition:
+    background 180ms ease,
+    border-color 180ms ease;
+}
+
+.map-theme-toggle:hover {
+  border-color: var(--map-accent);
+  background: rgba(255, 255, 255, 0.93);
+}
+
+.map-theme-toggle:focus-visible,
+.map-login-submit:focus-visible,
+.password-visibility:focus-visible {
+  outline: 3px solid var(--map-accent);
+  outline-offset: 3px;
+}
+
+.map-theme-toggle svg {
+  width: 15px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.map-login-panel {
+  position: relative;
+  z-index: 4;
+  width: min(440px, calc(100vw - 38px));
+  box-sizing: border-box;
+  padding: 36px 36px 31px;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  visibility: hidden;
+  justify-self: end;
+  margin-right: clamp(18px, 5vw, 72px);
+  transform: translateY(13px);
+  animation: login-arrives 650ms 7.2s ease-out forwards;
+}
+
+.map-login-form-wrap {
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.map-login-form-wrap h1 {
+  margin: 0;
+  color: #173d32;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  line-height: 1.35;
+}
+
+.login-subtitle {
+  margin: 7px 0 24px;
+  color: #5a7468;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.map-login-form {
+  display: grid;
+  text-align: left;
+}
+
+.map-login-form > label {
+  margin: 0 0 7px;
+  color: #36564a;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.login-input-wrap {
+  display: flex;
+  height: 46px;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  padding: 0 11px;
+  border: 1px solid rgba(53, 91, 73, 0.3);
+  border-radius: 6px;
+  background: transparent;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background 180ms ease;
+}
+
+.login-input-wrap:focus-within {
+  border-color: rgba(22, 131, 95, 0.8);
+  background: rgba(22, 131, 95, 0.04);
+  box-shadow: 0 0 0 3px rgba(22, 131, 95, 0.1);
+}
+
+.login-input-wrap > svg {
+  width: 15px;
+  flex: 0 0 auto;
+  stroke: #587568;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.login-input-wrap input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--map-ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.login-input-wrap input::placeholder {
+  color: #71877c;
+}
+
+.login-input-wrap input:disabled {
+  opacity: 0.65;
+}
+
+.login-password-label {
+  margin-top: 16px !important;
+}
+
+.remember-me-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  justify-self: start;
+  margin-top: 15px !important;
+  color: #405f53 !important;
+  cursor: pointer;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+}
+
+.remember-me-option input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #16835f;
+}
+
+.password-visibility {
+  padding: 5px 0 5px 8px;
+  border: 0;
+  background: transparent;
+  color: #376b56;
+  cursor: pointer;
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 8px;
+  letter-spacing: 0.4px;
+}
+
+.map-login-submit {
+  display: flex;
+  height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 17px;
+  padding: 0 13px;
+  border: 1px solid rgba(131, 255, 206, 0.28);
+  border-radius: 6px;
+  background: #14aa7d;
+  color: #031913;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    transform 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.map-login-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #0e966d;
+  box-shadow: 0 7px 20px rgba(16, 189, 133, 0.2);
+}
+
+.map-login-submit:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.map-login-submit svg {
+  width: 16px;
+  stroke: #031913;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.login-error {
+  margin: 11px 0 0;
+  color: #ff9a91;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.login-security-note {
+  margin: 17px 0 0;
+  color: #647c71;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.map-login-page[data-theme="dark"] {
+  --map-ink: #e8fff5;
+  --map-muted: #a3b0aa;
+  --map-accent: #58e8b6;
+  background:
+    radial-gradient(ellipse at 50% 43%, rgba(64, 98, 102, 0.25), transparent 58%),
+    linear-gradient(145deg, #172725, #111b1b);
+}
+
+.map-login-page[data-theme="dark"] .map-login-visual {
+  background:
+    radial-gradient(ellipse at 48% 48%, rgba(0, 76, 63, 0.3), transparent 58%),
+    linear-gradient(140deg, #04110f, #020b0a);
+}
+
+.map-login-page[data-theme="dark"] .map-theme-toggle {
+  border-color: rgba(193, 221, 218, 0.25);
+  background: rgba(28, 48, 47, 0.78);
+  color: #e6f0ec;
+}
+
+.map-login-page[data-theme="dark"] .map-login-panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.map-login-page[data-theme="dark"] .map-login-form-wrap h1 {
+  color: #edfff7;
+}
+
+.map-login-page[data-theme="dark"] .login-subtitle,
+.map-login-page[data-theme="dark"] .map-login-form > label {
+  color: #bdd8cc;
+}
+
+.map-login-page[data-theme="dark"] .remember-me-option {
+  color: #bdd8cc !important;
+}
+
+.map-login-page[data-theme="dark"] .login-input-wrap {
+  border-color: rgba(164, 213, 192, 0.18);
+  background: rgba(0, 8, 7, 0.62);
+}
+
+.map-login-page[data-theme="dark"] .login-input-wrap:focus-within {
+  border-color: #58e8b6;
+  background: rgba(2, 20, 16, 0.84);
+}
+
+.map-login-page[data-theme="dark"] .login-input-wrap > svg {
+  stroke: #9ab8ab;
+}
+
+.map-login-page[data-theme="dark"] .login-input-wrap input::placeholder {
+  color: #8ca99c;
+}
+
+.map-login-page[data-theme="dark"] .password-visibility {
+  color: #a4cbb9;
+}
+
+.map-login-page[data-theme="dark"] .map-login-submit {
+  border-color: rgba(131, 255, 206, 0.3);
+  background: #19b887;
+  color: #031913;
+}
+
+.map-login-page[data-theme="dark"] .map-login-submit:hover:not(:disabled) {
+  background: #0fa378;
+}
+
+.map-login-page[data-theme="dark"] .map-login-submit svg {
+  stroke: #031913;
+}
+
+.map-login-page[data-theme="dark"] .login-security-note {
+  color: #9bb2a8;
+}
+
+@keyframes globe-rotation {
+  from {
+    transform: rotateY(0deg) rotateZ(-8deg);
+  }
+  to {
+    transform: rotateY(360deg) rotateZ(-8deg);
+  }
+}
+
+@keyframes globe-journey {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.78);
+  }
+  62% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.5);
+  }
+}
+
+@keyframes india-earth-arrives {
+  from {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes login-arrives {
+  from {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(13px);
+  }
+  to {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .map-login-visual {
+    inset: 0;
+  }
+
+  .map-login-panel {
+    width: min(380px, calc(100vw - 32px));
+    padding: 30px 25px 27px;
+    justify-self: center;
+    margin-right: 0;
+  }
+
+  .map-theme-toggle {
+    top: 15px;
+    right: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-login-page *,
+  .map-login-page *::before,
+  .map-login-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .rotating-globe {
+    animation: none;
+  }
+
+  .globe-transition {
+    display: none;
+  }
+
+  .india-earth-image {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .map-login-panel {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-ssr/
+.env.local
+*.log
+.vscode/
+.idea/
+
+# Secrets: never commit
+.env
+.env.*
+!.env.example

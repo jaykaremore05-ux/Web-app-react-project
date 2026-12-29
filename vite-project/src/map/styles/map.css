@@ -1,0 +1,69 @@
+.ol-popup {
+  background: white;
+  border-radius: 8px;
+  border: 1px solid #cccccc;
+  min-width: 250px;
+  max-width: min(360px, calc(100vw - 32px));
+  max-height: min(60vh, 480px);
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.ol-popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: #123f46;
+  color: white;
+}
+
+.ol-popup-header strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ol-popup-close {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ol-popup-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ol-popup-close:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.ol-popup-content {
+  max-height: min(calc(60vh - 44px), 436px);
+  padding: 12px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.ol-popup-content > div {
+  margin-bottom: 4px;
+  line-height: 1.35;
+}
+
+.ol-popup b {
+  color: #1565c0;
+}
