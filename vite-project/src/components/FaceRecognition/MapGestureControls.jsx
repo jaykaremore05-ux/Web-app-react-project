@@ -17,6 +17,12 @@ import {
   detectDoubleBlink,
   getEyeAspectRatios,
 } from "../../services/eyeBlinkService.js";
+import {
+  createFingerFrameState,
+  isFingerFrameGesture,
+  updateFingerFrameState,
+} from "../../services/fingerFrameScreenshotService.js";
+import { getMirroredPanCenter } from "../../services/mapPanGestureService.js";
 import { useMapStore } from "../../store/mapStore";
 import VoiceMapCommands from "../map/VoiceMapCommands.jsx";
 import "./MapGestureControls.css";
@@ -36,8 +42,7 @@ const THUMB_EXTENDED_RATIO = 1.08;
 function isThumbExtended(landmarks) {
   const wrist = landmarks[0];
   return (
-    distance(wrist, landmarks[4]) >
-    distance(wrist, landmarks[3]) * THUMB_EXTENDED_RATIO
+    distance(wrist, landmarks[4]) > distance(wrist, landmarks[3]) * THUMB_EXTENDED_RATIO
   );
 }
 
@@ -93,14 +98,17 @@ function getLayerPanelGesture(landmarks) {
 
 function isZoomPose(landmarks) {
   const wrist = landmarks[0];
-  return isThumbExtended(landmarks) && [
-    [12, 10],
-    [16, 14],
-    [20, 18],
-  ].every(
-    ([tipIndex, jointIndex]) =>
-      distance(wrist, landmarks[tipIndex]) <=
-      distance(wrist, landmarks[jointIndex]) * 1.3,
+  return (
+    isThumbExtended(landmarks) &&
+    [
+      [12, 10],
+      [16, 14],
+      [20, 18],
+    ].every(
+      ([tipIndex, jointIndex]) =>
+        distance(wrist, landmarks[tipIndex]) <=
+        distance(wrist, landmarks[jointIndex]) * 1.3,
+    )
   );
 }
 
@@ -141,9 +149,10 @@ function drawHandLandmarks(canvas, video, hands) {
 }
 
 function clampZoom(view, zoom, map) {
-  const visibleBaseLayer = map?.getLayers().getArray().find((layer) =>
-    layer.getVisible?.() && layer.getSource?.()?.getTileGrid?.(),
-  );
+  const visibleBaseLayer = map
+    ?.getLayers()
+    .getArray()
+    .find((layer) => layer.getVisible?.() && layer.getSource?.()?.getTileGrid?.());
   const source = visibleBaseLayer?.getSource?.();
   const minZoom = Math.max(view.getMinZoom() ?? 0, source?.getMinZoom?.() ?? 0);
   const maxZoom = Math.min(view.getMaxZoom() ?? 28, source?.getMaxZoom?.() ?? 28);
@@ -157,6 +166,8 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
   const panelRef = useRef(null);
   const dragRef = useRef(null);
   const previousPalmRef = useRef(null);
+  const fingerFrameStateRef = useRef(createFingerFrameState());
+  const screenshotCaptureInProgressRef = useRef(false);
   const zoomGestureRef = useRef({
     poseActive: false,
     armed: false,
@@ -170,11 +181,13 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
     triggered: false,
   });
   const controlsEnabledRef = useRef(true);
-  const blinkCaptureEnabledRef = useRef(true);
+  const blinkCaptureEnabledRef = useRef(false);
   const eyeBlinkStateRef = useRef(createEyeBlinkState());
   const [controlsEnabled, setControlsEnabled] = useState(true);
-  const [blinkCaptureEnabled, setBlinkCaptureEnabled] = useState(true);
-  const [blinkStatus, setBlinkStatus] = useState("Double-blink screenshot is on.");
+  const [blinkCaptureEnabled, setBlinkCaptureEnabled] = useState(false);
+  const [screenshotStatus, setScreenshotStatus] = useState(
+    "Ready for a two-hand finger frame.",
+  );
   const [status, setStatus] = useState("Starting hand controls...");
   const [panelPosition, setPanelPosition] = useState(null);
 
@@ -257,6 +270,25 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
       setStatus((current) => (current === nextStatus ? current : nextStatus));
     };
 
+    const captureScreenshot = (trigger) => {
+      if (screenshotCaptureInProgressRef.current) return;
+      screenshotCaptureInProgressRef.current = true;
+      setScreenshotStatus(`Saving screenshot (${trigger})…`);
+      Promise.resolve()
+        .then(() => onTakeScreenshot())
+        .then(() => setScreenshotStatus(`Screenshot saved (${trigger}).`))
+        .catch((error) =>
+          setScreenshotStatus(
+            error instanceof Error
+              ? `Screenshot failed: ${error.message}`
+              : "Could not save the screenshot.",
+          ),
+        )
+        .finally(() => {
+          screenshotCaptureInProgressRef.current = false;
+        });
+    };
+
     const startControls = async () => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
@@ -282,11 +314,15 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
           .then((landmarker) => {
             if (cancelled) return;
             faceLandmarker = landmarker;
-            setBlinkStatus("Eye detection is ready for double-blink screenshots.");
+            if (blinkCaptureEnabledRef.current) {
+              setScreenshotStatus(
+                "Eye detection is ready for double-blink screenshots.",
+              );
+            }
           })
           .catch((error) => {
             if (!cancelled) {
-              setBlinkStatus(
+              setScreenshotStatus(
                 error instanceof Error
                   ? `Eye detection unavailable: ${error.message}`
                   : "Eye detection could not start.",
@@ -325,6 +361,7 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
                 startedAt: 0,
                 triggered: false,
               };
+              fingerFrameStateRef.current = createFingerFrameState();
               eyeBlinkStateRef.current = createEyeBlinkState();
               return;
             }
@@ -355,23 +392,11 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
                     timestamp,
                   )
                 ) {
-                  setBlinkStatus("Double blink detected. Saving the map screenshot…");
-                  Promise.resolve()
-                    .then(() => onTakeScreenshot())
-                    .then(() =>
-                      setBlinkStatus("Double-blink screenshot saved as a PNG."),
-                    )
-                    .catch((error) =>
-                      setBlinkStatus(
-                        error instanceof Error
-                          ? `Screenshot failed: ${error.message}`
-                          : "Could not save the double-blink screenshot.",
-                      ),
-                    );
+                  captureScreenshot("double blink");
                 }
               } catch (error) {
                 faceLandmarker = null;
-                setBlinkStatus(
+                setScreenshotStatus(
                   error instanceof Error
                     ? `Eye detection stopped: ${error.message}`
                     : "Eye detection stopped unexpectedly.",
@@ -387,159 +412,187 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
             const resolution = view.getResolution();
             const hand = hands[0];
             let handGestureActive = false;
-            const layerPanelGesture = hand ? getLayerPanelGesture(hand) : null;
+            const fingerFrameActive = isFingerFrameGesture(hands);
+            const frameCaptured = updateFingerFrameState(
+              fingerFrameStateRef.current,
+              fingerFrameActive,
+              timestamp,
+            );
 
-            if (layerPanelGesture) {
-              const gestureState = layerPanelGestureRef.current;
-              if (gestureState.gesture !== layerPanelGesture) {
-                gestureState.gesture = layerPanelGesture;
-                gestureState.startedAt = timestamp;
-                gestureState.triggered = false;
-              }
+            if (frameCaptured) captureScreenshot("finger frame");
 
+            if (fingerFrameActive) {
               previousPalmRef.current = null;
               resetZoomState(zoomGestureRef.current);
-              handGestureActive = true;
-
-              const holdDuration = layerPanelGesture === "two-finger" ? 600 : 1000;
-              if (timestamp - gestureState.startedAt >= holdDuration) {
-                if (!gestureState.triggered) {
-                  gestureState.triggered = true;
-                  if (layerPanelGesture === "two-finger") {
-                    useMapStore.getState().setOperationalLayersOpen(true);
-                    updateStatus(
-                      "Operational Layers opened. Hold one finger to enable Feature Layer.",
-                    );
-                  } else {
-                    const layerState = useMapStore.getState();
-                    if (!layerState.operationalLayersOpen) {
-                      updateStatus(
-                        "Hold two fingers first to open Operational Layers.",
-                      );
-                    } else if (!layerState.featureLayerAvailable) {
-                      updateStatus(
-                        "Feature Layer is not ready. Check its service status in Operational Layers.",
-                      );
-                    } else {
-                      layerState.setShowFeatureLayer(true);
-                      updateStatus("Feature Layer selected and enabled.");
-                    }
-                  }
-                }
-              } else {
-                updateStatus(
-                  layerPanelGesture === "two-finger"
-                    ? "Hold two fingers to open Operational Layers."
-                    : "Hold one finger to select Feature Layer.",
-                );
-              }
-            } else {
               layerPanelGestureRef.current = {
                 gesture: null,
                 startedAt: 0,
                 triggered: false,
               };
-            }
+              handGestureActive = true;
+              updateStatus(
+                fingerFrameStateRef.current.triggered
+                  ? "Finger frame held. Saving screenshot."
+                  : "Finger frame detected. Hold steady to capture.",
+              );
+            } else {
+              const layerPanelGesture = hand ? getLayerPanelGesture(hand) : null;
 
-            if (!layerPanelGesture && hand && mapSize && resolution) {
-              if (isOpenPalm(hand)) {
-                const palmCenter = getPalmCenter(hand);
-                if (previousPalmRef.current) {
-                  const deltaX =
-                    (palmCenter.x - previousPalmRef.current.x) * mapSize[0];
-                  const deltaY =
-                    (palmCenter.y - previousPalmRef.current.y) * mapSize[1];
-                  const center = view.getCenter();
-
-                  if (center) {
-                    view.setCenter([
-                      center[0] - deltaX * resolution,
-                      center[1] + deltaY * resolution,
-                    ]);
-                  }
+              if (layerPanelGesture) {
+                const gestureState = layerPanelGestureRef.current;
+                if (gestureState.gesture !== layerPanelGesture) {
+                  gestureState.gesture = layerPanelGesture;
+                  gestureState.startedAt = timestamp;
+                  gestureState.triggered = false;
                 }
-                previousPalmRef.current = palmCenter;
+
+                previousPalmRef.current = null;
                 resetZoomState(zoomGestureRef.current);
                 handGestureActive = true;
-                updateStatus("Open palm: move your hand to pan the map.");
-              } else {
-                previousPalmRef.current = null;
-                const zoomGesture = zoomGestureRef.current;
-                if (isZoomPose(hand)) {
-                  const palmSize = distance(hand[0], hand[9]);
-                  const ratio = palmSize === 0
-                    ? null
-                    : distance(hand[4], hand[8]) / palmSize;
 
-                  if (!zoomGesture.poseActive) {
-                    resetZoomState(zoomGesture);
-                    zoomGesture.poseActive = true;
-                  }
-
-                  if (ratio !== null) {
-                    zoomGesture.smoothedRatio =
-                      zoomGesture.smoothedRatio === null
-                        ? ratio
-                        : zoomGesture.smoothedRatio +
-                          (ratio - zoomGesture.smoothedRatio) * ZOOM_RATIO_SMOOTHING;
-
-                    const smoothedRatio = zoomGesture.smoothedRatio;
-                    if (zoomGesture.zoomState === "ZOOM_IN") {
-                      if (smoothedRatio <= ZOOM_IN_EXIT_RATIO) {
-                        zoomGesture.zoomState = "NEUTRAL";
-                      }
-                    } else if (zoomGesture.zoomState === "ZOOM_OUT") {
-                      if (smoothedRatio >= ZOOM_OUT_EXIT_RATIO) {
-                        zoomGesture.zoomState = "NEUTRAL";
-                      }
-                    } else if (smoothedRatio >= ZOOM_IN_ENTER_RATIO) {
-                      zoomGesture.zoomState = "ZOOM_IN";
-                    } else if (smoothedRatio <= ZOOM_OUT_ENTER_RATIO) {
-                      zoomGesture.zoomState = "ZOOM_OUT";
-                    } else {
-                      zoomGesture.armed = true;
-                    }
-
-                    if (
-                      zoomGesture.armed &&
-                      zoomGesture.zoomState !== "NEUTRAL" &&
-                      timestamp - zoomGesture.lastStepAt >= ZOOM_INTERVAL_MS
-                    ) {
-                      const direction = zoomGesture.zoomState === "ZOOM_IN" ? 1 : -1;
-                      const targetZoom = clampZoom(
-                        view,
-                        view.getZoom() + direction * ZOOM_STEP,
-                        map,
+                const holdDuration = layerPanelGesture === "two-finger" ? 600 : 1000;
+                if (timestamp - gestureState.startedAt >= holdDuration) {
+                  if (!gestureState.triggered) {
+                    gestureState.triggered = true;
+                    if (layerPanelGesture === "two-finger") {
+                      useMapStore.getState().setOperationalLayersOpen(true);
+                      updateStatus(
+                        "Operational Layers opened. Hold one finger to enable Feature Layer.",
                       );
-                      if (targetZoom !== view.getZoom()) {
-                        view.animate({ zoom: targetZoom, duration: ZOOM_ANIMATION_MS });
+                    } else {
+                      const layerState = useMapStore.getState();
+                      if (!layerState.operationalLayersOpen) {
+                        updateStatus(
+                          "Hold two fingers first to open Operational Layers.",
+                        );
+                      } else if (!layerState.featureLayerAvailable) {
+                        updateStatus(
+                          "Feature Layer is not ready. Check its service status in Operational Layers.",
+                        );
+                      } else {
+                        layerState.setShowFeatureLayer(true);
+                        updateStatus("Feature Layer selected and enabled.");
                       }
-                      zoomGesture.lastStepAt = timestamp;
                     }
                   }
-                  handGestureActive = true;
-                  updateStatus(
-                    !zoomGesture.armed
-                      ? "Hold the zoom pose at neutral once to arm zoom."
-                      : zoomGesture.zoomState === "ZOOM_IN"
-                        ? "ZOOM_IN: spread and hold to zoom in."
-                        : zoomGesture.zoomState === "ZOOM_OUT"
-                          ? "ZOOM_OUT: pinch and hold to zoom out."
-                          : "NEUTRAL: spread and hold to zoom in, pinch and hold to zoom out.",
-                  );
                 } else {
-                  resetZoomState(zoomGesture);
+                  updateStatus(
+                    layerPanelGesture === "two-finger"
+                      ? "Hold two fingers to open Operational Layers."
+                      : "Hold one finger to select Feature Layer.",
+                  );
                 }
+              } else {
+                layerPanelGestureRef.current = {
+                  gesture: null,
+                  startedAt: 0,
+                  triggered: false,
+                };
               }
-            } else if (!hand || !layerPanelGesture) {
-              previousPalmRef.current = null;
-              resetZoomState(zoomGestureRef.current);
-            }
 
-            if (!hand) {
-              updateStatus("Show your hand for camera controls.");
-            } else if (!handGestureActive) {
-              updateStatus("Open palm to pan; spread and hold to zoom in, pinch and hold to zoom out.");
+              if (!layerPanelGesture && hand && mapSize && resolution) {
+                if (isOpenPalm(hand)) {
+                  const palmCenter = getPalmCenter(hand);
+                  if (previousPalmRef.current) {
+                    const deltaX =
+                      (palmCenter.x - previousPalmRef.current.x) * mapSize[0];
+                    const deltaY =
+                      (palmCenter.y - previousPalmRef.current.y) * mapSize[1];
+                    const center = view.getCenter();
+
+                    if (center) {
+                      view.setCenter(
+                        getMirroredPanCenter(center, deltaX, deltaY, resolution),
+                      );
+                    }
+                  }
+                  previousPalmRef.current = palmCenter;
+                  resetZoomState(zoomGestureRef.current);
+                  handGestureActive = true;
+                  updateStatus("Open palm: move your hand to pan the map.");
+                } else {
+                  previousPalmRef.current = null;
+                  const zoomGesture = zoomGestureRef.current;
+                  if (isZoomPose(hand)) {
+                    const palmSize = distance(hand[0], hand[9]);
+                    const ratio =
+                      palmSize === 0 ? null : distance(hand[4], hand[8]) / palmSize;
+
+                    if (!zoomGesture.poseActive) {
+                      resetZoomState(zoomGesture);
+                      zoomGesture.poseActive = true;
+                    }
+
+                    if (ratio !== null) {
+                      zoomGesture.smoothedRatio =
+                        zoomGesture.smoothedRatio === null
+                          ? ratio
+                          : zoomGesture.smoothedRatio +
+                            (ratio - zoomGesture.smoothedRatio) * ZOOM_RATIO_SMOOTHING;
+
+                      const smoothedRatio = zoomGesture.smoothedRatio;
+                      if (zoomGesture.zoomState === "ZOOM_IN") {
+                        if (smoothedRatio <= ZOOM_IN_EXIT_RATIO) {
+                          zoomGesture.zoomState = "NEUTRAL";
+                        }
+                      } else if (zoomGesture.zoomState === "ZOOM_OUT") {
+                        if (smoothedRatio >= ZOOM_OUT_EXIT_RATIO) {
+                          zoomGesture.zoomState = "NEUTRAL";
+                        }
+                      } else if (smoothedRatio >= ZOOM_IN_ENTER_RATIO) {
+                        zoomGesture.zoomState = "ZOOM_IN";
+                      } else if (smoothedRatio <= ZOOM_OUT_ENTER_RATIO) {
+                        zoomGesture.zoomState = "ZOOM_OUT";
+                      } else {
+                        zoomGesture.armed = true;
+                      }
+
+                      if (
+                        zoomGesture.armed &&
+                        zoomGesture.zoomState !== "NEUTRAL" &&
+                        timestamp - zoomGesture.lastStepAt >= ZOOM_INTERVAL_MS
+                      ) {
+                        const direction = zoomGesture.zoomState === "ZOOM_IN" ? 1 : -1;
+                        const targetZoom = clampZoom(
+                          view,
+                          view.getZoom() + direction * ZOOM_STEP,
+                          map,
+                        );
+                        if (targetZoom !== view.getZoom()) {
+                          view.animate({
+                            zoom: targetZoom,
+                            duration: ZOOM_ANIMATION_MS,
+                          });
+                        }
+                        zoomGesture.lastStepAt = timestamp;
+                      }
+                    }
+                    handGestureActive = true;
+                    updateStatus(
+                      !zoomGesture.armed
+                        ? "Hold the zoom pose at neutral once to arm zoom."
+                        : zoomGesture.zoomState === "ZOOM_IN"
+                          ? "ZOOM_IN: spread and hold to zoom in."
+                          : zoomGesture.zoomState === "ZOOM_OUT"
+                            ? "ZOOM_OUT: pinch and hold to zoom out."
+                            : "NEUTRAL: spread and hold to zoom in, pinch and hold to zoom out.",
+                    );
+                  } else {
+                    resetZoomState(zoomGesture);
+                  }
+                }
+              } else if (!hand || !layerPanelGesture) {
+                previousPalmRef.current = null;
+                resetZoomState(zoomGestureRef.current);
+              }
+
+              if (!hand) {
+                updateStatus("Show your hand for camera controls.");
+              } else if (!handGestureActive) {
+                updateStatus(
+                  "Open palm to pan; spread and hold to zoom in, pinch and hold to zoom out.",
+                );
+              }
             }
           } catch (processingError) {
             cancelAnimationFrame(animationId);
@@ -589,10 +642,10 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
     blinkCaptureEnabledRef.current = nextEnabled;
     setBlinkCaptureEnabled(nextEnabled);
     eyeBlinkStateRef.current = createEyeBlinkState();
-    setBlinkStatus(
+    setScreenshotStatus(
       nextEnabled
         ? "Double-blink screenshot is on."
-        : "Double-blink screenshot is off.",
+        : "Finger-frame screenshot remains available; double-blink is off.",
     );
   };
 
@@ -689,7 +742,11 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
             </span>
             <span>
               <strong>Screenshot</strong>
-              <small>{blinkStatus}</small>
+              <small>
+                Make an L with each hand’s thumb and index finger, frame the map, and
+                hold steady.
+              </small>
+              <small>{screenshotStatus}</small>
               <button
                 className="map-gesture-blink-toggle"
                 type="button"

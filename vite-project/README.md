@@ -51,11 +51,12 @@ The assistant keeps a few quick prompts visible:
 For map navigation, choose **Find any place** and enter “Go to [place name]”
 (for example, “Go to Kyoto, Japan”), or use the location search box. You can
 also type requests such as “Take a screenshot” or “Generate a report” directly.
-The map screenshot option downloads the rendered map as a PNG. The Hand gestures
-panel also has a **Double-blink** toggle: when enabled and camera controls are
-active, blink both eyes twice quickly to save a map screenshot. The assistant
-answers common project and usage questions directly, including how to use the
-hand gestures.
+The map screenshot option downloads the rendered map as a PNG. To capture with
+hand gestures, make an L with the thumb and index finger of each hand, frame the
+map, and hold steady briefly. The Hand gestures panel also has an optional
+**Double-blink** toggle; it is off by default to prevent accidental screenshots.
+The assistant answers common project and usage questions directly, including
+how to use the hand gestures.
 
 Status questions work when the loaded layer has a status-like field (for example
 `Status`) and its actual values clearly describe completion. Check the field

@@ -6,11 +6,16 @@ import {
   isScreenshotRequest,
 } from "./gisAssistantCommandService.js";
 
-test("provides beginner help for gestures and double-blink screenshots", () => {
+test("provides beginner help for gestures and screenshot capture", () => {
   assert.match(getProjectHelpAnswer("How do I use hand gestures?"), /open palm/i);
+  assert.match(getProjectHelpAnswer("How do I take a screenshot?"), /each hand/i);
   assert.match(
     getProjectHelpAnswer("How do I use this map?"),
     /Enterprise Geo-spatial/i,
+  );
+  assert.match(
+    getProjectHelpAnswer("How does eye blink screenshot work?"),
+    /each hand/i,
   );
   assert.match(
     getProjectHelpAnswer("How does eye blink screenshot work?"),
