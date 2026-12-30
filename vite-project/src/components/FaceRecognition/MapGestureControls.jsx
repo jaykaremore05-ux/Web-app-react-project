@@ -14,9 +14,23 @@ import {
 } from "../../services/mediapipeService";
 import {
   createEyeBlinkState,
-  detectDoubleBlink,
+  detectTripleBlink,
   getEyeAspectRatios,
 } from "../../services/eyeBlinkService.js";
+import {
+  IDLE_SLEEP_MS,
+  createActivationState,
+  getFistProgress,
+  isFist,
+  pickActiveHand,
+  updateActivation,
+} from "../../services/gestureActivationService.js";
+import {
+  createSGestureState,
+  detectSGesture,
+  isDrawingMotion,
+  resetSGesture,
+} from "../../services/sGestureService.js";
 import { useMapStore } from "../../store/mapStore";
 import VoiceMapCommands from "../map/VoiceMapCommands.jsx";
 import "./MapGestureControls.css";
@@ -172,9 +186,13 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
   const controlsEnabledRef = useRef(true);
   const blinkCaptureEnabledRef = useRef(true);
   const eyeBlinkStateRef = useRef(createEyeBlinkState());
+  const sGestureStateRef = useRef(createSGestureState());
+  const activationRef = useRef(createActivationState());
   const [controlsEnabled, setControlsEnabled] = useState(true);
   const [blinkCaptureEnabled, setBlinkCaptureEnabled] = useState(true);
-  const [blinkStatus, setBlinkStatus] = useState("Double-blink screenshot is on.");
+  const [blinkStatus, setBlinkStatus] = useState(
+    "Screenshot gestures are on: blink 3 times or draw an S with your index finger.",
+  );
   const [status, setStatus] = useState("Starting hand controls...");
   const [panelPosition, setPanelPosition] = useState(null);
 
@@ -282,7 +300,7 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
           .then((landmarker) => {
             if (cancelled) return;
             faceLandmarker = landmarker;
-            setBlinkStatus("Eye detection is ready for double-blink screenshots.");
+            setBlinkStatus("Blink 3 times or draw an S with your index finger to take a screenshot.");
           })
           .catch((error) => {
             if (!cancelled) {
@@ -296,6 +314,20 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
 
         const handLandmarker = await initializeHandLandmarker();
         if (cancelled) return;
+
+        const captureScreenshot = (reason) => {
+          setBlinkStatus(`${reason} detected. Saving the map screenshot…`);
+          Promise.resolve()
+            .then(() => onTakeScreenshot())
+            .then(() => setBlinkStatus(`${reason} screenshot saved as a PNG.`))
+            .catch((error) =>
+              setBlinkStatus(
+                error instanceof Error
+                  ? `Screenshot failed: ${error.message}`
+                  : `Could not save the ${reason.toLowerCase()} screenshot.`,
+              ),
+            );
+        };
 
         const processFrame = () => {
           if (cancelled) return;
@@ -326,6 +358,8 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
                 triggered: false,
               };
               eyeBlinkStateRef.current = createEyeBlinkState();
+              resetSGesture(sGestureStateRef.current);
+              activationRef.current = createActivationState();
               return;
             }
 
@@ -345,7 +379,7 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
                 if (!blinkCaptureEnabledRef.current) {
                   eyeBlinkStateRef.current = createEyeBlinkState();
                 } else if (
-                  detectDoubleBlink(
+                  detectTripleBlink(
                     eyeBlinkStateRef.current,
                     getEyeAspectRatios(
                       faceLandmarks,
@@ -355,19 +389,7 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
                     timestamp,
                   )
                 ) {
-                  setBlinkStatus("Double blink detected. Saving the map screenshot…");
-                  Promise.resolve()
-                    .then(() => onTakeScreenshot())
-                    .then(() =>
-                      setBlinkStatus("Double-blink screenshot saved as a PNG."),
-                    )
-                    .catch((error) =>
-                      setBlinkStatus(
-                        error instanceof Error
-                          ? `Screenshot failed: ${error.message}`
-                          : "Could not save the double-blink screenshot.",
-                      ),
-                    );
+                  captureScreenshot("Triple blink");
                 }
               } catch (error) {
                 faceLandmarker = null;
@@ -385,9 +407,69 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
             const view = map.getView();
             const mapSize = map.getSize();
             const resolution = view.getResolution();
-            const hand = hands[0];
+            const aspect = currentVideo.videoWidth / (currentVideo.videoHeight || 1);
+            // Only the biggest (closest) hand counts; small far-away hands are ignored.
+            const trackedHand = pickActiveHand(hands, aspect);
+            const activation = activationRef.current;
+            const wasAwake = activation.awake;
+            const activationEvent = updateActivation(
+              activation,
+              {
+                fist: Boolean(trackedHand && isFist(trackedHand)),
+                activity: Boolean(
+                  trackedHand &&
+                    (isOpenPalm(trackedHand) ||
+                      isZoomPose(trackedHand) ||
+                      getLayerPanelGesture(trackedHand)),
+                ),
+              },
+              timestamp,
+            );
+            if (wasAwake && !activation.awake) {
+              // Going to sleep: drop any half-finished gesture.
+              previousPalmRef.current = null;
+              resetZoomState(zoomGestureRef.current);
+              resetSGesture(sGestureStateRef.current);
+              layerPanelGestureRef.current = {
+                gesture: null,
+                startedAt: 0,
+                triggered: false,
+              };
+            }
+            if (activationEvent === "wake") {
+              updateStatus("Gestures awake. Hold a fist for 1 second to put them to sleep.");
+            } else if (activationEvent === "sleep") {
+              updateStatus("Gestures asleep. Hold a fist for 1 second to wake them.");
+            } else if (activationEvent === "timeout") {
+              updateStatus(
+                `Gestures went to sleep after ${IDLE_SLEEP_MS / 1000} seconds. Hold a fist to wake them.`,
+              );
+            }
+
+            const fistProgress = getFistProgress(activation, timestamp);
+            const hand =
+              activation.awake && !(trackedHand && isFist(trackedHand))
+                ? trackedHand
+                : null;
             let handGestureActive = false;
             const layerPanelGesture = hand ? getLayerPanelGesture(hand) : null;
+
+            // Draw an S with the index finger to take a screenshot.
+            const sGestureState = sGestureStateRef.current;
+            const fingertip =
+              blinkCaptureEnabledRef.current && layerPanelGesture === "one-finger"
+                ? hand[8]
+                : null;
+            if (
+              detectSGesture(
+                sGestureState,
+                fingertip,
+                timestamp,
+                currentVideo.videoWidth / (currentVideo.videoHeight || 1),
+              )
+            ) {
+              captureScreenshot("S gesture");
+            }
 
             if (layerPanelGesture) {
               const gestureState = layerPanelGestureRef.current;
@@ -400,6 +482,14 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
               previousPalmRef.current = null;
               resetZoomState(zoomGestureRef.current);
               handGestureActive = true;
+
+              if (
+                layerPanelGesture === "one-finger" &&
+                isDrawingMotion(sGestureState, timestamp)
+              ) {
+                // Moving fingertip = drawing, not holding: restart the hold timer.
+                gestureState.startedAt = timestamp;
+              }
 
               const holdDuration = layerPanelGesture === "two-finger" ? 600 : 1000;
               if (timestamp - gestureState.startedAt >= holdDuration) {
@@ -536,8 +626,26 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
               resetZoomState(zoomGestureRef.current);
             }
 
-            if (!hand) {
-              updateStatus("Show your hand for camera controls.");
+            if (!activation.awake) {
+              if (fistProgress > 0) {
+                updateStatus(
+                  `Hold the fist… ${Math.round(fistProgress * 100)}%`,
+                );
+              } else if (!activationEvent) {
+                updateStatus(
+                  hands.length > 0 && !trackedHand
+                    ? "Gestures asleep. Move your hand closer to the camera, then hold a fist to wake."
+                    : "Gestures asleep. Hold a fist for 1 second to wake them.",
+                );
+              }
+            } else if (!hand) {
+              if (!activationEvent) {
+                updateStatus(
+                  hands.length > 0 && !trackedHand
+                    ? "Move your hand closer to the camera."
+                    : "Show your hand for camera controls.",
+                );
+              }
             } else if (!handGestureActive) {
               updateStatus("Open palm to pan; spread and hold to zoom in, pinch and hold to zoom out.");
             }
@@ -589,10 +697,11 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
     blinkCaptureEnabledRef.current = nextEnabled;
     setBlinkCaptureEnabled(nextEnabled);
     eyeBlinkStateRef.current = createEyeBlinkState();
+    resetSGesture(sGestureStateRef.current);
     setBlinkStatus(
       nextEnabled
-        ? "Double-blink screenshot is on."
-        : "Double-blink screenshot is off.",
+        ? "Screenshot gestures are on: blink 3 times or draw an S with your index finger."
+        : "Screenshot gestures are off.",
     );
   };
 
@@ -658,6 +767,18 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
         <div className="map-gesture-guide">
           <div className="map-gesture-tip">
             <span className="map-gesture-tip-icon" aria-hidden="true">
+              ✊
+            </span>
+            <span>
+              <strong>Wake / sleep</strong>
+              <small>
+                Hold a fist for 1 second to wake or sleep gestures. They also
+                sleep after {IDLE_SLEEP_MS / 1000} seconds of no use.
+              </small>
+            </span>
+          </div>
+          <div className="map-gesture-tip">
+            <span className="map-gesture-tip-icon" aria-hidden="true">
               <LuMove />
             </span>
             <span>
@@ -696,7 +817,7 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
                 aria-pressed={blinkCaptureEnabled}
                 onClick={toggleBlinkCapture}
               >
-                Double-blink {blinkCaptureEnabled ? "on" : "off"}
+                Triple-blink / S {blinkCaptureEnabled ? "on" : "off"}
               </button>
             </span>
           </div>

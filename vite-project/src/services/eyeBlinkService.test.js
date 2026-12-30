@@ -41,3 +41,20 @@ test("calculates eye openness using the camera frame aspect ratio", () => {
   assert.ok(Math.abs(ratios.left - 0.15) < 1e-10);
   assert.ok(Math.abs(ratios.right - 0.15) < 1e-10);
 });
+
+test("triple blink needs three short blinks and ignores two", async () => {
+  const { detectTripleBlink } = await import("./eyeBlinkService.js");
+  const tripleBlink = (state, start) => {
+    detectTripleBlink(state, { left: 0.1, right: 0.1 }, start);
+    return detectTripleBlink(state, { left: 0.3, right: 0.3 }, start + 100);
+  };
+
+  const twoBlinks = createEyeBlinkState();
+  assert.equal(tripleBlink(twoBlinks, 100), false);
+  assert.equal(tripleBlink(twoBlinks, 500), false);
+
+  const threeBlinks = createEyeBlinkState();
+  assert.equal(tripleBlink(threeBlinks, 100), false);
+  assert.equal(tripleBlink(threeBlinks, 500), false);
+  assert.equal(tripleBlink(threeBlinks, 900), true);
+});

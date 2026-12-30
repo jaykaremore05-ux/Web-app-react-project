@@ -5,6 +5,7 @@ const OPEN_EYE_RATIO = 0.23;
 const MIN_BLINK_MS = 40;
 const MAX_BLINK_MS = 500;
 const DOUBLE_BLINK_WINDOW_MS = 1000;
+const TRIPLE_BLINK_WINDOW_MS = 1800;
 const SCREENSHOT_COOLDOWN_MS = 2500;
 
 function distance(first, second, width, height) {
@@ -50,7 +51,7 @@ export function createEyeBlinkState() {
   };
 }
 
-export function detectDoubleBlink(state, ratios, timestamp) {
+function detectBlinkSequence(state, ratios, timestamp, blinksRequired, windowMs) {
   if (!ratios) {
     state.closedAt = null;
     state.isClosed = false;
@@ -77,10 +78,10 @@ export function detectDoubleBlink(state, ratios, timestamp) {
   if (blinkDuration < MIN_BLINK_MS || blinkDuration > MAX_BLINK_MS) return false;
 
   state.blinkTimes = state.blinkTimes.filter(
-    (blinkTime) => timestamp - blinkTime <= DOUBLE_BLINK_WINDOW_MS,
+    (blinkTime) => timestamp - blinkTime <= windowMs,
   );
   if (
-    state.blinkTimes.length > 0 &&
+    state.blinkTimes.length >= blinksRequired - 1 &&
     timestamp - state.lastCaptureAt >= SCREENSHOT_COOLDOWN_MS
   ) {
     state.blinkTimes = [];
@@ -90,4 +91,12 @@ export function detectDoubleBlink(state, ratios, timestamp) {
 
   state.blinkTimes.push(timestamp);
   return false;
+}
+
+export function detectDoubleBlink(state, ratios, timestamp) {
+  return detectBlinkSequence(state, ratios, timestamp, 2, DOUBLE_BLINK_WINDOW_MS);
+}
+
+export function detectTripleBlink(state, ratios, timestamp) {
+  return detectBlinkSequence(state, ratios, timestamp, 3, TRIPLE_BLINK_WINDOW_MS);
 }
