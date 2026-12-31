@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  LuGrip,
+  LuChevronDown,
+  LuChevronUp,
   LuHand,
   LuLayers,
   LuMove,
@@ -195,6 +196,20 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
   );
   const [status, setStatus] = useState("Starting hand controls...");
   const [panelPosition, setPanelPosition] = useState(null);
+  const [isPanelCollapsed, setIsPanelCollapsed] = useState(() =>
+    window.matchMedia("(max-width: 768px)").matches,
+  );
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia("(max-width: 768px)");
+    const handleViewportChange = (event) => {
+      setIsPanelCollapsed(event.matches);
+      setPanelPosition(null);
+    };
+
+    mobileQuery.addEventListener("change", handleViewportChange);
+    return () => mobileQuery.removeEventListener("change", handleViewportChange);
+  }, []);
 
   const clampPanelPosition = (x, y, width, height) => ({
     x: Math.max(0, Math.min(x, window.innerWidth - width)),
@@ -708,7 +723,7 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
   return (
     <aside
       ref={panelRef}
-      className="map-gesture-panel"
+      className={`map-gesture-panel${isPanelCollapsed ? " is-collapsed" : ""}`}
       aria-label="Hand gesture map controls"
       style={
         panelPosition
@@ -723,9 +738,20 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
     >
       <header className="map-gesture-panel-header">
         <div className="map-gesture-heading">
-          <span className="map-gesture-heading-icon" aria-hidden="true">
-            <LuHand />
-          </span>
+          <button
+            className="map-gesture-heading-icon map-gesture-drag-handle"
+            type="button"
+            aria-label="Move hand gesture panel"
+            aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+            title="Drag to move; use arrow keys to reposition"
+            onPointerDown={handleDragStart}
+            onPointerMove={handleDragMove}
+            onPointerUp={handleDragEnd}
+            onPointerCancel={handleDragEnd}
+            onKeyDown={handleDragKeys}
+          >
+            <LuHand aria-hidden="true" />
+          </button>
           <div>
             <strong>Hand gestures</strong>
             <small>Map controls</small>
@@ -736,18 +762,20 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
           {controlsEnabled ? "Active" : "Paused"}
         </span>
         <button
-          className="map-gesture-drag-handle"
+          className="map-gesture-collapse-toggle"
           type="button"
-          aria-label="Move camera controls panel"
-          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-          title="Drag to move; use arrow keys to reposition"
-          onPointerDown={handleDragStart}
-          onPointerMove={handleDragMove}
-          onPointerUp={handleDragEnd}
-          onPointerCancel={handleDragEnd}
-          onKeyDown={handleDragKeys}
+          aria-expanded={!isPanelCollapsed}
+          aria-label={`${isPanelCollapsed ? "Expand" : "Collapse"} hand gesture controls`}
+          onClick={() => {
+            setIsPanelCollapsed(!isPanelCollapsed);
+            setPanelPosition(null);
+          }}
         >
-          <LuGrip aria-hidden="true" />
+          {isPanelCollapsed ? (
+            <LuChevronUp aria-hidden="true" />
+          ) : (
+            <LuChevronDown aria-hidden="true" />
+          )}
         </button>
       </header>
       <div className="map-gesture-main">
@@ -772,8 +800,8 @@ export default function MapGestureControls({ onVoiceCommand, onTakeScreenshot })
             <span>
               <strong>Wake / sleep</strong>
               <small>
-                Hold a fist for 1 second to wake or sleep gestures. They also
-                sleep after {IDLE_SLEEP_MS / 1000} seconds of no use.
+                Hold a fist for 1 second to wake or sleep gestures. They also sleep
+                after {IDLE_SLEEP_MS / 1000} seconds of no use.
               </small>
             </span>
           </div>

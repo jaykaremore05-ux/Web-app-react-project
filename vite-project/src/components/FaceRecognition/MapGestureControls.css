@@ -7,15 +7,14 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 9px;
   width: min(360px, calc(100vw - 32px));
-  height: 360px;
+  height: min(360px, calc(100dvh - 88px));
   min-width: min(300px, calc(100vw - 32px));
-  min-height: 290px;
+  min-height: min(290px, calc(100dvh - 88px));
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 24px);
   box-sizing: border-box;
   padding: 11px;
   overflow: auto;
-  resize: both;
   border: 1px solid rgba(31, 41, 28, 0.14);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.98);
@@ -61,6 +60,10 @@
   border-radius: 10px;
   background: #f0f5e5;
   font-size: 19px;
+  appearance: none;
+  padding: 0;
+  cursor: grab;
+  touch-action: none;
 }
 
 .map-gesture-heading > div {
@@ -118,18 +121,8 @@
 }
 
 .map-gesture-drag-handle {
-  display: grid;
-  flex: 0 0 32px;
-  place-items: center;
-  width: 32px;
-  height: 32px;
   padding: 0;
-  border: 1px solid #e5e8df;
-  border-radius: 8px;
-  background: #f7f8f5;
-  color: #536a22;
   cursor: grab;
-  font-size: 17px;
   touch-action: none;
 }
 
@@ -143,7 +136,8 @@
 }
 
 .map-gesture-drag-handle:focus-visible,
-.map-gesture-toggle:focus-visible {
+.map-gesture-toggle:focus-visible,
+.map-gesture-collapse-toggle:focus-visible {
   outline: 2px solid #799a1e;
   outline-offset: 2px;
 }
@@ -359,21 +353,82 @@
   font-size: 14px;
 }
 
-@media (max-width: 560px) {
+.map-gesture-collapse-toggle {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #e5e8df;
+  border-radius: 8px;
+  background: #f7f8f5;
+  color: #536a22;
+  cursor: pointer;
+  font-size: 17px;
+}
+
+.map-gesture-panel.is-collapsed {
+  top: auto;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: auto;
+  width: min(320px, calc(100vw - 24px));
+  display: block;
+  height: 54px;
+  min-width: 0;
+  min-height: 54px;
+  max-height: 54px;
+  gap: 0;
+  padding: 8px;
+  overflow: hidden;
+  resize: none;
+}
+
+.map-gesture-panel.is-collapsed .map-gesture-main,
+.map-gesture-panel.is-collapsed .map-gesture-footer {
+  display: none;
+}
+
+.map-gesture-panel:not(.is-collapsed) {
+  resize: both;
+}
+
+@media (max-width: 768px) {
   .map-gesture-panel {
-    top: calc(var(--map-control-top, 132px) + 48px);
-    right: 10px;
-    width: min(320px, calc(100vw - 24px));
-    height: min(320px, calc(100dvh - 120px));
-    min-width: min(280px, calc(100vw - 20px));
-    min-height: min(275px, calc(100dvh - 120px));
+    top: auto;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: auto;
+    width: min(460px, calc(100vw - 24px));
+    height: min(48dvh, 420px);
+    min-width: 0;
+    min-height: 0;
+    max-height: calc(100dvh - 24px);
     padding: 9px;
     border-radius: 14px;
   }
 
+  .map-gesture-panel:not(.is-collapsed) {
+    min-width: min(280px, calc(100vw - 24px));
+    min-height: min(220px, calc(100dvh - 24px));
+    max-height: min(65dvh, 520px);
+  }
+
   .map-gesture-main {
-    grid-template-columns: minmax(82px, 0.62fr) minmax(0, 1.35fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 100px auto;
     gap: 7px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .map-gesture-preview {
+    min-height: 100px;
+  }
+
+  .map-gesture-guide {
+    align-content: start;
   }
 
   .map-gesture-tip {
@@ -388,14 +443,13 @@
   }
 
   .map-gesture-tip small {
-    font-size: 8px;
+    font-size: 10px;
   }
 }
 
 @media (max-width: 560px) and (max-height: 500px) {
   .map-gesture-panel {
-    top: 96px;
-    height: min(280px, calc(100dvh - 110px));
+    height: min(48dvh, 320px);
   }
 }
 
